@@ -1,0 +1,37 @@
+import 'package:flutter/material.dart';
+
+class GalleryScreen extends StatelessWidget {
+  final List<String> photos;
+  final String stayName;
+
+  const GalleryScreen({
+    super.key,
+    required this.photos,
+    required this.stayName,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: Text(stayName, style: const TextStyle(color: Colors.white)),
+      ),
+      body: PageView.builder(
+        itemCount: photos.length,
+        itemBuilder: (context, index) {
+          return Center(
+            child: InteractiveViewer(
+              child: Image.network(
+                photos[index],
+                fit: BoxFit.contain,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

@@ -19,7 +19,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final _searchController = TextEditingController();
   String _selectedCity = 'Islamabad';
   String _selectedCategory = 'All';
-  double _budgetLimit = 10000;
 
   final List<String> _areas = ['F-7', 'G-11', 'Blue Area', 'E-11', 'Bahria Town', 'H-12'];
 

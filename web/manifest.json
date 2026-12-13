@@ -1,6 +1,6 @@
 {
-    "name": "book_me",
-    "short_name": "book_me",
+    "name": "bookme_current",
+    "short_name": "bookme_current",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

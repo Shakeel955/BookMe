@@ -1,11 +1,9 @@
 {
-  "version": 2,
-  "outputDirectory": "build/web",
   "cleanUrls": true,
-  "routes": [
+  "rewrites": [
     {
-      "src": "/.*",
-      "dest": "/index.html"
+      "source": "/(.*)",
+      "destination": "/build/web/$1"
     }
   ]
 }

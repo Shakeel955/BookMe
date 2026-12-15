@@ -10,7 +10,8 @@ class DummyData {
     phone: '+92 300 1234567',
     university: 'NUST Islamabad',
     cnicNumber: '61101-1234567-1',
-    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
+    avatarUrl:
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
     studentStatus: StudentVerificationStatus.verified,
     isHost: false,
   );
@@ -33,12 +34,23 @@ class DummyData {
         'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800',
         'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800',
       ],
-      description:
-          'Modern, student-focused hostel located directly across NUST Islamabad Gate 1. Features high-speed fiber internet, study desks, 3 meals daily, backup generator, and 24/7 security.',
+      description: 'Modern, student-focused hostel located directly across NUST Islamabad Gate 1. Features high-speed fiber internet, study desks, 3 meals daily, backup generator, and 24/7 security.',
       nearbyCampuses: [
-        CampusDistance(campusName: 'NUST Gate 1', distanceKm: '0.4 km', travelTimeMins: 5),
-        CampusDistance(campusName: 'FAST-NU H-11', distanceKm: '2.5 km', travelTimeMins: 10),
-        CampusDistance(campusName: 'COMSATS Park Road', distanceKm: '8.0 km', travelTimeMins: 20),
+        CampusDistance(
+          campusName: 'NUST Gate 1',
+          distanceKm: '0.4 km',
+          travelTimeMins: 5,
+        ),
+        CampusDistance(
+          campusName: 'FAST-NU H-11',
+          distanceKm: '2.5 km',
+          travelTimeMins: 10,
+        ),
+        CampusDistance(
+          campusName: 'COMSATS Park Road',
+          distanceKm: '8.0 km',
+          travelTimeMins: 20,
+        ),
       ],
       amenities: [
         'High Speed Wi-Fi',
@@ -55,7 +67,8 @@ class DummyData {
         'Strictly non-smoking premises',
         'Valid CNIC/Student ID required at check-in',
       ],
-      cancellationPolicy: 'Flexible — Free cancellation up to 48h before check-in',
+      cancellationPolicy:
+          'Flexible — Free cancellation up to 48h before check-in',
       isStudentPick: true,
       isPopular: true,
       rooms: [
@@ -65,7 +78,12 @@ class DummyData {
           pricePerNight: 2500,
           bedsAvailable: 3,
           capacityInfo: 'Single bed in 4-Bed Dorm',
-          features: ['Attached Bath', 'Individual Locker', 'Study Desk', 'AC & Heating'],
+          features: [
+            'Attached Bath',
+            'Individual Locker',
+            'Study Desk',
+            'AC & Heating',
+          ],
         ),
         RoomOption(
           id: 'r2',
@@ -73,7 +91,12 @@ class DummyData {
           pricePerNight: 3800,
           bedsAvailable: 2,
           capacityInfo: 'Single bed in 2-Bed Room',
-          features: ['Private Attached Bath', 'Balcony View', 'Personal Desk', 'AC'],
+          features: [
+            'Private Attached Bath',
+            'Balcony View',
+            'Personal Desk',
+            'AC',
+          ],
         ),
         RoomOption(
           id: 'r3',
@@ -81,7 +104,12 @@ class DummyData {
           pricePerNight: 5500,
           bedsAvailable: 1,
           capacityInfo: 'Entire Single Room',
-          features: ['Private Bath', 'Smart TV', 'Desk & Ergonomic Chair', 'Mini Fridge'],
+          features: [
+            'Private Bath',
+            'Smart TV',
+            'Desk & Ergonomic Chair',
+            'Mini Fridge',
+          ],
         ),
       ],
       reviews: [
@@ -126,12 +154,23 @@ class DummyData {
         'https://images.unsplash.com/photo-1591088398332-8a7791972843?w=800',
         'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800',
       ],
-      description:
-          'Luxury guest house in heart of F-7 Markaz. Perfect for inter-city family visitors, delegates, and senior students. Walking distance to Jinnah Super Market.',
+      description: 'Luxury guest house in heart of F-7 Markaz. Perfect for inter-city family visitors, delegates, and senior students. Walking distance to Jinnah Super Market.',
       nearbyCampuses: [
-        CampusDistance(campusName: 'Air University', distanceKm: '3.2 km', travelTimeMins: 8),
-        CampusDistance(campusName: 'Bahria University E-8', distanceKm: '3.8 km', travelTimeMins: 10),
-        CampusDistance(campusName: 'Quaid-i-Azam University', distanceKm: '7.5 km', travelTimeMins: 15),
+        CampusDistance(
+          campusName: 'Air University',
+          distanceKm: '3.2 km',
+          travelTimeMins: 8,
+        ),
+        CampusDistance(
+          campusName: 'Bahria University E-8',
+          distanceKm: '3.8 km',
+          travelTimeMins: 10,
+        ),
+        CampusDistance(
+          campusName: 'Quaid-i-Azam University',
+          distanceKm: '7.5 km',
+          travelTimeMins: 15,
+        ),
       ],
       amenities: [
         'Complimentary Breakfast',
@@ -146,7 +185,8 @@ class DummyData {
         'Valid CNIC required for all guests',
         'Visitors allowed in lounge area until 10:00 PM',
       ],
-      cancellationPolicy: 'Moderate — Free cancellation up to 7 days before check-in',
+      cancellationPolicy:
+          'Moderate — Free cancellation up to 7 days before check-in',
       isStudentPick: false,
       isPopular: true,
       rooms: [
@@ -156,7 +196,12 @@ class DummyData {
           pricePerNight: 6500,
           bedsAvailable: 4,
           capacityInfo: '2 Guests (1 Queen Bed)',
-          features: ['King Size Bed', 'Breakfast Included', 'City View', 'Smart LED TV'],
+          features: [
+            'King Size Bed',
+            'Breakfast Included',
+            'City View',
+            'Smart LED TV',
+          ],
         ),
         RoomOption(
           id: 'r5',
@@ -164,7 +209,12 @@ class DummyData {
           pricePerNight: 11000,
           bedsAvailable: 2,
           capacityInfo: '4 Guests (2 Bedrooms)',
-          features: ['2 King Bedrooms', 'Living Room', 'Kitchenette', 'Free Breakfast'],
+          features: [
+            '2 King Bedrooms',
+            'Living Room',
+            'Kitchenette',
+            'Free Breakfast',
+          ],
         ),
       ],
       reviews: [
@@ -197,12 +247,23 @@ class DummyData {
         'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800',
         'https://images.unsplash.com/photo-1540518614846-7ede433c5172?w=800',
       ],
-      description:
-          'Top-rated secure girls hostel with female security wardens, biometric entry, study hall, freshly prepared hygienic meals, and shuttle service to major universities.',
+      description: 'Top-rated secure girls hostel with female security wardens, biometric entry, study hall, freshly prepared hygienic meals, and shuttle service to major universities.',
       nearbyCampuses: [
-        CampusDistance(campusName: 'IIUI (International Islamic Univ)', distanceKm: '3.0 km', travelTimeMins: 9),
-        CampusDistance(campusName: 'NUML H-9', distanceKm: '4.5 km', travelTimeMins: 12),
-        CampusDistance(campusName: 'NUST H-12', distanceKm: '4.0 km', travelTimeMins: 10),
+        CampusDistance(
+          campusName: 'IIUI (International Islamic Univ)',
+          distanceKm: '3.0 km',
+          travelTimeMins: 9,
+        ),
+        CampusDistance(
+          campusName: 'NUML H-9',
+          distanceKm: '4.5 km',
+          travelTimeMins: 12,
+        ),
+        CampusDistance(
+          campusName: 'NUST H-12',
+          distanceKm: '4.0 km',
+          travelTimeMins: 10,
+        ),
       ],
       amenities: [
         'Biometric Access Control',
@@ -217,7 +278,8 @@ class DummyData {
         'Family visits in reception area only',
         'Zero tolerance for noise after 10 PM',
       ],
-      cancellationPolicy: 'Flexible — Free cancellation up to 48h before check-in',
+      cancellationPolicy:
+          'Flexible — Free cancellation up to 48h before check-in',
       isStudentPick: true,
       isPopular: true,
       rooms: [
@@ -235,14 +297,20 @@ class DummyData {
           pricePerNight: 5800,
           bedsAvailable: 1,
           capacityInfo: '1 Guest (Single Room)',
-          features: ['Attached Bath', 'Private Balcony', 'Study Desk', 'Fridge'],
+          features: [
+            'Attached Bath',
+            'Private Balcony',
+            'Study Desk',
+            'Fridge',
+          ],
         ),
       ],
       reviews: [
         StayReview(
           id: 'rev4',
           userName: 'Ayesha Malik',
-          userAvatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200',
+          userAvatar:
+              'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200',
           rating: 5.0,
           date: '05 Nov 2026',
           comment: 'Very secure environment, clean rooms, and the campus shuttle is extremely punctual!',
@@ -268,11 +336,18 @@ class DummyData {
         'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=800',
         'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800',
       ],
-      description:
-          'Modern business and travel hotel located in the commercial heart of Islamabad. Near Metro Bus station.',
+      description: 'Modern business and travel hotel located in the commercial heart of Islamabad. Near Metro Bus station.',
       nearbyCampuses: [
-        CampusDistance(campusName: 'Zero Point / H-8 Campuses', distanceKm: '2.5 km', travelTimeMins: 6),
-        CampusDistance(campusName: 'Quaid-i-Azam University', distanceKm: '6.0 km', travelTimeMins: 14),
+        CampusDistance(
+          campusName: 'Zero Point / H-8 Campuses',
+          distanceKm: '2.5 km',
+          travelTimeMins: 6,
+        ),
+        CampusDistance(
+          campusName: 'Quaid-i-Azam University',
+          distanceKm: '6.0 km',
+          travelTimeMins: 14,
+        ),
       ],
       amenities: [
         'Buffet Breakfast',
@@ -281,11 +356,9 @@ class DummyData {
         'High Speed Wi-Fi',
         'Airport Transfer Service',
       ],
-      houseRules: [
-        'Check-in at 1:00 PM',
-        'CNIC required at check-in',
-      ],
-      cancellationPolicy: 'Moderate — Free cancellation up to 7 days before check-in',
+      houseRules: ['Check-in at 1:00 PM', 'CNIC required at check-in'],
+      cancellationPolicy:
+          'Moderate — Free cancellation up to 7 days before check-in',
       isStudentPick: false,
       isPopular: false,
       rooms: [
@@ -316,11 +389,18 @@ class DummyData {
         'https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=800',
         'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800',
       ],
-      description:
-          'Peaceful guest house situated in Bahria Town Phase 4. Gated security, park view, and home comforts.',
+      description: 'Peaceful guest house situated in Bahria Town Phase 4. Gated security, park view, and home comforts.',
       nearbyCampuses: [
-        CampusDistance(campusName: 'Foundation University', distanceKm: '4.2 km', travelTimeMins: 10),
-        CampusDistance(campusName: 'Riphah Univ Al-Mizan', distanceKm: '9.0 km', travelTimeMins: 22),
+        CampusDistance(
+          campusName: 'Foundation University',
+          distanceKm: '4.2 km',
+          travelTimeMins: 10,
+        ),
+        CampusDistance(
+          campusName: 'Riphah Univ Al-Mizan',
+          distanceKm: '9.0 km',
+          travelTimeMins: 22,
+        ),
       ],
       amenities: [
         'Free High Speed Wi-Fi',
@@ -329,7 +409,8 @@ class DummyData {
         'Generator Backup',
       ],
       houseRules: ['CNIC verification mandatory', 'No parties'],
-      cancellationPolicy: 'Flexible — Free cancellation up to 48h before check-in',
+      cancellationPolicy:
+          'Flexible — Free cancellation up to 48h before check-in',
       isStudentPick: true,
       isPopular: false,
       rooms: [

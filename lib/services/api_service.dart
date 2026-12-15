@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -22,14 +23,21 @@ class ApiService {
   factory ApiService() => _instance;
   ApiService._internal();
 
-  // Supabase Live Free Tier Configuration
-  String _baseUrl = 'https://zcrxdvlkswckxvlkzavc.supabase.co/rest/v1';
-  String _apiKey = 'sb_publishable_vW3b0wx0Vghcpzv-2cZ1_Q_JblHROlW';
+  static const String _configuredBaseUrl = String.fromEnvironment(
+    'BOOKME_API_BASE_URL',
+  );
+  static const String _configuredApiKey = String.fromEnvironment(
+    'BOOKME_API_KEY',
+  );
+  String _baseUrl = _configuredBaseUrl;
+  String _apiKey = _configuredApiKey;
   String? _authToken;
 
   void setApiKey(String key) {
     _apiKey = key;
   }
+
+  bool get isConfigured => _baseUrl.isNotEmpty && _apiKey.isNotEmpty;
 
   void setAuthToken(String? token) {
     _authToken = token;
@@ -40,24 +48,47 @@ class ApiService {
   }
 
   Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'apikey': _apiKey,
-        'Authorization': 'Bearer ${_authToken ?? _apiKey}',
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    'apikey': _apiKey,
+    'Authorization': 'Bearer ${_authToken ?? _apiKey}',
+  };
 
   Future<ApiResponse<dynamic>> get(String endpoint) async {
+    if (!isConfigured) {
+      return ApiResponse(
+        success: false,
+        message: 'API configuration is missing.',
+        statusCode: 503,
+      );
+    }
     try {
       final uri = Uri.parse('$_baseUrl$endpoint');
-      final response = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 8));
+      final response = await http
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 8));
       return _processResponse(response);
     } catch (e) {
       if (kDebugMode) print('ApiService GET error on $endpoint: $e');
-      return ApiResponse(success: false, message: 'Network request failed: $e', statusCode: 500);
+      return ApiResponse(
+        success: false,
+        message: 'Network request failed: $e',
+        statusCode: 500,
+      );
     }
   }
 
-  Future<ApiResponse<dynamic>> post(String endpoint, Map<String, dynamic> body) async {
+  Future<ApiResponse<dynamic>> post(
+    String endpoint,
+    Map<String, dynamic> body,
+  ) async {
+    if (!isConfigured) {
+      return ApiResponse(
+        success: false,
+        message: 'API configuration is missing.',
+        statusCode: 503,
+      );
+    }
     try {
       final uri = Uri.parse('$_baseUrl$endpoint');
       final response = await http
@@ -66,23 +97,47 @@ class ApiService {
       return _processResponse(response);
     } catch (e) {
       if (kDebugMode) print('ApiService POST error on $endpoint: $e');
-      return ApiResponse(success: false, message: 'Network operation failed: $e', statusCode: 500);
+      return ApiResponse(
+        success: false,
+        message: 'Network operation failed: $e',
+        statusCode: 500,
+      );
     }
   }
 
-  Future<ApiResponse<dynamic>> uploadFile(String endpoint, String fieldName, List<int> fileBytes, String filename) async {
+  Future<ApiResponse<dynamic>> uploadFile(
+    String endpoint,
+    String fieldName,
+    List<int> fileBytes,
+    String filename,
+  ) async {
+    if (!isConfigured) {
+      return ApiResponse(
+        success: false,
+        message: 'API configuration is missing.',
+        statusCode: 503,
+      );
+    }
     try {
       final uri = Uri.parse('$_baseUrl$endpoint');
       final request = http.MultipartRequest('POST', uri);
       request.headers.addAll(_headers);
-      request.files.add(http.MultipartFile.fromBytes(fieldName, fileBytes, filename: filename));
+      request.files.add(
+        http.MultipartFile.fromBytes(fieldName, fileBytes, filename: filename),
+      );
 
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 15));
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 15),
+      );
       final response = await http.Response.fromStream(streamedResponse);
       return _processResponse(response);
     } catch (e) {
       if (kDebugMode) print('ApiService Upload error on $endpoint: $e');
-      return ApiResponse(success: false, message: 'File upload failed: $e', statusCode: 500);
+      return ApiResponse(
+        success: false,
+        message: 'File upload failed: $e',
+        statusCode: 500,
+      );
     }
   }
 
@@ -90,9 +145,17 @@ class ApiService {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       try {
         final bodyData = jsonDecode(response.body);
-        return ApiResponse(success: true, data: bodyData, statusCode: response.statusCode);
+        return ApiResponse(
+          success: true,
+          data: bodyData,
+          statusCode: response.statusCode,
+        );
       } catch (_) {
-        return ApiResponse(success: true, data: response.body, statusCode: response.statusCode);
+        return ApiResponse(
+          success: true,
+          data: response.body,
+          statusCode: response.statusCode,
+        );
       }
     } else {
       return ApiResponse(

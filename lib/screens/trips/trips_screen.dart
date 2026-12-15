@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../data/dummy_data.dart';
 import '../../models/booking_model.dart';
@@ -11,7 +12,8 @@ class TripsScreen extends StatefulWidget {
   State<TripsScreen> createState() => _TripsScreenState();
 }
 
-class _TripsScreenState extends State<TripsScreen> with SingleTickerProviderStateMixin {
+class _TripsScreenState extends State<TripsScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   @override
@@ -28,8 +30,20 @@ class _TripsScreenState extends State<TripsScreen> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    final upcomingTrips = DummyData.bookings.where((b) => b.status == BookingStatus.confirmed || b.status == BookingStatus.pending).toList();
-    final pastTrips = DummyData.bookings.where((b) => b.status == BookingStatus.completed || b.status == BookingStatus.cancelled).toList();
+    final upcomingTrips = DummyData.bookings
+        .where(
+          (b) =>
+              b.status == BookingStatus.confirmed ||
+              b.status == BookingStatus.pending,
+        )
+        .toList();
+    final pastTrips = DummyData.bookings
+        .where(
+          (b) =>
+              b.status == BookingStatus.completed ||
+              b.status == BookingStatus.cancelled,
+        )
+        .toList();
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -74,7 +88,9 @@ class _TripsScreenState extends State<TripsScreen> with SingleTickerProviderStat
             ),
             const SizedBox(height: 8),
             Text(
-              isUpcoming ? 'Book a stay near your university campus today!' : 'Your completed booking history will appear here.',
+              isUpcoming
+                  ? 'Book a stay near your university campus today!'
+                  : 'Your completed booking history will appear here.',
               style: const TextStyle(color: AppTheme.textSecondary),
             ),
           ],
@@ -95,7 +111,9 @@ class _TripsScreenState extends State<TripsScreen> with SingleTickerProviderStat
             borderRadius: BorderRadius.circular(16),
             onTap: () {
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => TripDetailScreen(booking: booking)),
+                MaterialPageRoute(
+                  builder: (_) => TripDetailScreen(booking: booking),
+                ),
               );
             },
             child: Padding(
@@ -105,7 +123,10 @@ class _TripsScreenState extends State<TripsScreen> with SingleTickerProviderStat
                 children: [
                   if (isUpcoming && daysUntil > 0) ...[
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppTheme.primaryLight,
                         borderRadius: BorderRadius.circular(8),
@@ -113,11 +134,19 @@ class _TripsScreenState extends State<TripsScreen> with SingleTickerProviderStat
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.timer_outlined, size: 14, color: AppTheme.primaryDark),
+                          const Icon(
+                            Icons.timer_outlined,
+                            size: 14,
+                            color: AppTheme.primaryDark,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             'Check-in in $daysUntil days',
-                            style: const TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.bold, fontSize: 12),
+                            style: const TextStyle(
+                              color: AppTheme.primaryDark,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
                           ),
                         ],
                       ),
@@ -141,11 +170,30 @@ class _TripsScreenState extends State<TripsScreen> with SingleTickerProviderStat
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(booking.stay.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                            Text(
+                              booking.stay.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
                             const SizedBox(height: 4),
-                            Text('${booking.stay.area}, ${booking.stay.city}', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                            Text(
+                              '${booking.stay.area}, ${booking.stay.city}',
+                              style: const TextStyle(
+                                color: AppTheme.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
                             const SizedBox(height: 6),
-                            Text(booking.room.name, style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w600, fontSize: 13)),
+                            Text(
+                              booking.room.name,
+                              style: const TextStyle(
+                                color: AppTheme.primary,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -160,18 +208,36 @@ class _TripsScreenState extends State<TripsScreen> with SingleTickerProviderStat
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Code: ${booking.bookingCode}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          Text('PKR ${booking.totalAmount.toInt()} (${booking.nights} Nights)', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                          Text(
+                            'Code: ${booking.bookingCode}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            'PKR ${booking.totalAmount.toInt()} (${booking.nights} Nights)',
+                            style: const TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                       ElevatedButton.icon(
                         onPressed: () {
                           Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => TripDetailScreen(booking: booking)),
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  TripDetailScreen(booking: booking),
+                            ),
                           );
                         },
                         style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(Icons.qr_code_rounded, size: 16),

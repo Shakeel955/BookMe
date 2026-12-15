@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../data/dummy_data.dart';
 import '../../models/user_model.dart';
@@ -22,9 +23,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text('My Profile'),
-      ),
+      appBar: AppBar(title: const Text('My Profile')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
@@ -46,19 +45,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(user.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                            Text(
+                              user.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                            ),
                             const SizedBox(height: 2),
-                            Text(user.email, style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                            Text(
+                              user.email,
+                              style: const TextStyle(
+                                color: AppTheme.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
                             const SizedBox(height: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppTheme.primaryLight,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                user.studentStatus == StudentVerificationStatus.verified ? 'VERIFIED STUDENT 🎓' : 'UNVERIFIED',
-                                style: const TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.bold, fontSize: 10),
+                                user.studentStatus ==
+                                        StudentVerificationStatus.verified
+                                    ? 'VERIFIED STUDENT 🎓'
+                                    : 'UNVERIFIED',
+                                style: const TextStyle(
+                                  color: AppTheme.primaryDark,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 10,
+                                ),
                               ),
                             ),
                           ],
@@ -78,15 +99,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding: const EdgeInsets.all(16.0),
                   child: Row(
                     children: [
-                      const Icon(Icons.storefront_rounded, color: AppTheme.accent, size: 36),
+                      const Icon(
+                        Icons.storefront_rounded,
+                        color: AppTheme.accent,
+                        size: 36,
+                      ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: const [
-                            Text('Switch to Host Mode', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                            Text(
+                              'Switch to Host Mode',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
                             SizedBox(height: 2),
-                            Text('List your hostel, hotel, or guest house & earn.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                            Text(
+                              'List your hostel, hotel, or guest house & earn.',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -94,10 +132,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.accent,
                           foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                         ),
                         onPressed: () => widget.onToggleHostMode(true),
-                        child: const Text('Switch', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        child: const Text(
+                          'Switch',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -107,16 +154,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 24),
 
               // Options Menu
-              const Text('Account Settings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
+              const Text(
+                'Account Settings',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
               const SizedBox(height: 10),
 
               _buildTile(
                 icon: Icons.school_rounded,
                 title: 'Student ID Verification',
-                subtitle: user.studentStatus == StudentVerificationStatus.verified ? 'Verified (10% OFF active)' : 'Upload ID for 10% discount',
+                subtitle:
+                    user.studentStatus == StudentVerificationStatus.verified
+                    ? 'Verified (10% OFF active)'
+                    : 'Upload ID for 10% discount',
                 onTap: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const StudentVerificationScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const StudentVerificationScreen(),
+                    ),
                   );
                 },
               ),
@@ -195,9 +254,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             child: Icon(icon, color: AppTheme.primary, size: 22),
           ),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-          subtitle: Text(subtitle, style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
-          trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppTheme.textSecondary),
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+          ),
+          trailing: const Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 16,
+            color: AppTheme.textSecondary,
+          ),
         ),
       ),
     );

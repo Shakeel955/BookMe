@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import 'verify_otp_screen.dart';
@@ -19,20 +20,36 @@ class _SignupScreenState extends State<SignupScreen> {
   bool _isLoading = false;
 
   void _proceedToVerify() async {
-    final name = _nameController.text.trim().isEmpty ? 'Ali Raza' : _nameController.text.trim();
-    final email = _emailController.text.trim().isEmpty ? 'ali@student.nust.edu.pk' : _emailController.text.trim();
-    final phone = _phoneController.text.trim().isEmpty ? '+92 300 1234567' : _phoneController.text.trim();
-    final password = _passwordController.text.trim().isEmpty ? 'password123' : _passwordController.text.trim();
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
+    final password = _passwordController.text.trim();
 
     setState(() => _isLoading = true);
-    await AuthService().signUp(name: name, email: email, phone: phone, password: password);
+    final success = await AuthService().signUp(
+      name: name,
+      email: email,
+      phone: phone,
+      password: password,
+    );
     if (!mounted) return;
     setState(() => _isLoading = false);
 
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AuthService().lastError ??
+                'Account creation failed. Please try again.',
+          ),
+          backgroundColor: AppTheme.error,
+        ),
+      );
+      return;
+    }
+
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VerifyOtpScreen(phoneNumber: phone),
-      ),
+      MaterialPageRoute(builder: (_) => VerifyOtpScreen(phoneNumber: phone)),
     );
   }
 
@@ -40,9 +57,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Create Account'),
-      ),
+      appBar: AppBar(title: const Text('Create Account')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
@@ -52,9 +67,9 @@ class _SignupScreenState extends State<SignupScreen> {
               Text(
                 'Join BookMe 🚀',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary,
-                    ),
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -64,7 +79,10 @@ class _SignupScreenState extends State<SignupScreen> {
               const SizedBox(height: 28),
 
               // Full Name
-              const Text('Full Name', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text(
+                'Full Name',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 8),
               TextField(
                 controller: _nameController,
@@ -76,7 +94,10 @@ class _SignupScreenState extends State<SignupScreen> {
               const SizedBox(height: 16),
 
               // Email
-              const Text('Email Address', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text(
+                'Email Address',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 8),
               TextField(
                 controller: _emailController,
@@ -89,7 +110,10 @@ class _SignupScreenState extends State<SignupScreen> {
               const SizedBox(height: 16),
 
               // Mobile Phone
-              const Text('Mobile Phone Number', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text(
+                'Mobile Phone Number',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 8),
               TextField(
                 controller: _phoneController,
@@ -102,7 +126,10 @@ class _SignupScreenState extends State<SignupScreen> {
               const SizedBox(height: 16),
 
               // Password
-              const Text('Password', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text(
+                'Password',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 8),
               TextField(
                 controller: _passwordController,
@@ -111,8 +138,13 @@ class _SignupScreenState extends State<SignupScreen> {
                   hintText: 'At least 8 characters',
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
-                    icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
               ),

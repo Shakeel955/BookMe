@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
+import '../../widgets/bookme_logo.dart';
 import '../auth/login_screen.dart';
 
 class OnboardingItem {
@@ -28,20 +30,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final List<OnboardingItem> _items = [
     OnboardingItem(
       title: 'Find Stays Near Campus',
-      description:
-          'Discover hostels, hotels and guest houses in Islamabad & Rawalpindi with exact distance and travel times to your university.',
+      description: 'Discover hostels, hotels and guest houses in Islamabad & Rawalpindi with exact distance and travel times to your university.',
       icon: Icons.school_rounded,
     ),
     OnboardingItem(
       title: 'Verified Student Deals',
-      description:
-          'Verify your student ID and get 10% OFF stays of 3 nights or more automatically applied to your bookings.',
+      description: 'Verify your student ID and get 10% OFF stays of 3 nights or more automatically applied to your bookings.',
       icon: Icons.local_offer_rounded,
     ),
     OnboardingItem(
       title: 'Split Payments & Local Wallets',
-      description:
-          'Share bookings with friends, split the bill easily, and pay securely via JazzCash, Easypaisa, or Card.',
+      description: 'Share bookings with friends, split the bill easily, and pay securely via JazzCash, Easypaisa, or Card.',
       icon: Icons.group_rounded,
     ),
   ];
@@ -58,9 +57,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _navigateToLogin() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
+    Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
   }
 
   @override
@@ -78,7 +77,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.bed_rounded, color: AppTheme.primary, size: 28),
+                      const BookMeLogo(
+                        size: 34,
+                        backgroundColor: AppTheme.primaryLight,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'BookMe',
@@ -177,7 +179,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         width: _currentIndex == index ? 24 : 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: _currentIndex == index ? AppTheme.primary : AppTheme.border,
+                          color: _currentIndex == index
+                              ? AppTheme.primary
+                              : AppTheme.border,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -189,7 +193,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     height: 52,
                     child: ElevatedButton(
                       onPressed: _nextPage,
-                      child: Text(_currentIndex == _items.length - 1 ? 'Get Started' : 'Next'),
+                      child: Text(
+                        _currentIndex == _items.length - 1
+                            ? 'Get Started'
+                            : 'Next',
+                      ),
                     ),
                   ),
                 ],

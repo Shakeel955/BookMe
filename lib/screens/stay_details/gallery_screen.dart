@@ -24,10 +24,7 @@ class GalleryScreen extends StatelessWidget {
         itemBuilder: (context, index) {
           return Center(
             child: InteractiveViewer(
-              child: Image.network(
-                photos[index],
-                fit: BoxFit.contain,
-              ),
+              child: Image.network(photos[index], fit: BoxFit.contain),
             ),
           );
         },

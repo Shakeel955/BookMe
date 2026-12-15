@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../main_layout.dart';
 
@@ -11,7 +12,10 @@ class VerifyOtpScreen extends StatefulWidget {
 }
 
 class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
-  final List<TextEditingController> _otpControllers = List.generate(4, (_) => TextEditingController());
+  final List<TextEditingController> _otpControllers = List.generate(
+    4,
+    (_) => TextEditingController(),
+  );
   final List<FocusNode> _focusNodes = List.generate(4, (_) => FocusNode());
 
   @override
@@ -55,18 +59,29 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                   color: AppTheme.primaryLight,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.mark_email_read_rounded, size: 48, color: AppTheme.primary),
+                child: const Icon(
+                  Icons.mark_email_read_rounded,
+                  size: 48,
+                  color: AppTheme.primary,
+                ),
               ),
               const SizedBox(height: 24),
               const Text(
                 'Enter 4-Digit Code',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 'We sent an SMS code to ${widget.phoneNumber}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 14,
+                ),
               ),
               const SizedBox(height: 36),
 
@@ -84,13 +99,19 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
                       maxLength: 1,
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
                       decoration: InputDecoration(
                         counterText: '',
                         contentPadding: EdgeInsets.zero,
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: AppTheme.primary, width: 2),
+                          borderSide: const BorderSide(
+                            color: AppTheme.primary,
+                            width: 2,
+                          ),
                         ),
                       ),
                       onChanged: (val) {
@@ -116,11 +137,11 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text('Didn\'t receive code? ', style: TextStyle(color: AppTheme.textSecondary)),
-                  TextButton(
-                    onPressed: () {},
-                    child: const Text('Resend SMS'),
+                  const Text(
+                    'Didn\'t receive code? ',
+                    style: TextStyle(color: AppTheme.textSecondary),
                   ),
+                  TextButton(onPressed: () {}, child: const Text('Resend SMS')),
                 ],
               ),
             ],

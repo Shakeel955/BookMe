@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../data/dummy_data.dart';
 import '../stay_details/stay_detail_screen.dart';
@@ -8,23 +9,33 @@ class SavedStaysScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final savedStays = DummyData.stays.where((s) => DummyData.savedStayIds.contains(s.id)).toList();
+    final savedStays = DummyData.stays
+        .where((s) => DummyData.savedStayIds.contains(s.id))
+        .toList();
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text('Saved Stays & Favorites'),
-      ),
+      appBar: AppBar(title: const Text('Saved Stays & Favorites')),
       body: savedStays.isEmpty
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: const [
-                  Icon(Icons.favorite_border_rounded, size: 64, color: AppTheme.textSecondary),
+                  Icon(
+                    Icons.favorite_border_rounded,
+                    size: 64,
+                    color: AppTheme.textSecondary,
+                  ),
                   SizedBox(height: 16),
-                  Text('No Saved Stays Yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(
+                    'No Saved Stays Yet',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                   SizedBox(height: 8),
-                  Text('Tap the heart icon on any stay to save it for later.', style: TextStyle(color: AppTheme.textSecondary)),
+                  Text(
+                    'Tap the heart icon on any stay to save it for later.',
+                    style: TextStyle(color: AppTheme.textSecondary),
+                  ),
                 ],
               ),
             )
@@ -39,7 +50,9 @@ class SavedStaysScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     onTap: () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => StayDetailScreen(stay: stay)),
+                        MaterialPageRoute(
+                          builder: (_) => StayDetailScreen(stay: stay),
+                        ),
                       );
                     },
                     child: Padding(
@@ -60,21 +73,48 @@ class SavedStaysScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(stay.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                                Text(
+                                  stay.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 4),
-                                Text('${stay.area}, ${stay.city}', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                                Text(
+                                  '${stay.area}, ${stay.city}',
+                                  style: const TextStyle(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
                                 const SizedBox(height: 8),
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       'PKR ${stay.startingPricePerNight.toInt()} / night',
-                                      style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold, fontSize: 13),
+                                      style: const TextStyle(
+                                        color: AppTheme.primary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                     Row(
                                       children: [
-                                        const Icon(Icons.star_rounded, color: AppTheme.accent, size: 16),
-                                        Text(' ${stay.rating}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                        const Icon(
+                                          Icons.star_rounded,
+                                          color: AppTheme.accent,
+                                          size: 16,
+                                        ),
+                                        Text(
+                                          ' ${stay.rating}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ],

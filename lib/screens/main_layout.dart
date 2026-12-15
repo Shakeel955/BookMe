@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 import 'discover/home_screen.dart';
 import 'profile/saved_stays_screen.dart';
@@ -47,10 +48,7 @@ class _MainLayoutState extends State<MainLayout> {
 
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: screens,
-      ),
+      body: IndexedStack(index: _currentIndex, children: screens),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
@@ -65,9 +63,21 @@ class _MainLayoutState extends State<MainLayout> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 _buildNavItem(0, Icons.home_filled, Icons.home_outlined),
-                _buildNavItem(1, Icons.favorite_rounded, Icons.favorite_outline_rounded),
-                _buildNavItem(2, Icons.confirmation_number_rounded, Icons.confirmation_number_outlined),
-                _buildNavItem(3, Icons.person_rounded, Icons.person_outline_rounded),
+                _buildNavItem(
+                  1,
+                  Icons.favorite_rounded,
+                  Icons.favorite_outline_rounded,
+                ),
+                _buildNavItem(
+                  2,
+                  Icons.confirmation_number_rounded,
+                  Icons.confirmation_number_outlined,
+                ),
+                _buildNavItem(
+                  3,
+                  Icons.person_rounded,
+                  Icons.person_outline_rounded,
+                ),
               ],
             ),
           ),
@@ -85,7 +95,7 @@ class _MainLayoutState extends State<MainLayout> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primary : Colors.transparent,
+          color: isSelected ? AppTheme.lime : Colors.transparent,
           shape: BoxShape.circle,
         ),
         child: Icon(

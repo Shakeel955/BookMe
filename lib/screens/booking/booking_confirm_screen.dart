@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../models/stay_model.dart';
 import '../../models/booking_model.dart';
+import '../../models/user_model.dart';
+import '../../services/auth_service.dart';
+import '../../utils/booking_pricing.dart';
 import 'payment_method_screen.dart';
 
 class BookingConfirmScreen extends StatefulWidget {
@@ -20,15 +24,23 @@ class BookingConfirmScreen extends StatefulWidget {
 
 class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
   int _nights = 3;
-  int _guestCount = 1;
+  final int _guestCount = 1;
   final _nameController = TextEditingController(text: 'Ali Raza');
   final _cnicController = TextEditingController(text: '61101-1234567-1');
   final _phoneController = TextEditingController(text: '+92 300 1234567');
   final _promoController = TextEditingController();
 
-  bool _isStudentVerified = true;
+  late final bool _isStudentVerified;
   double _promoDiscount = 0;
   String? _promoMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _isStudentVerified =
+        AuthService().currentUser?.studentStatus ==
+        StudentVerificationStatus.verified;
+  }
 
   void _applyPromo() {
     if (_promoController.text.trim().toUpperCase() == 'FIRST500') {
@@ -46,10 +58,12 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final roomSubtotal = widget.selectedRoom.pricePerNight * _nights;
-    const double serviceFee = 500; // Flat PKR 500 as per SRS
-    final double studentDiscount = (_isStudentVerified && _nights >= 3) ? (roomSubtotal * 0.10) : 0;
-    final double totalAmount = (roomSubtotal + serviceFee - studentDiscount - _promoDiscount).clamp(0.0, 999999.0);
+    final price = calculateBookingPrice(
+      roomPrice: widget.selectedRoom.pricePerNight,
+      nights: _nights,
+      isStudentVerified: _isStudentVerified,
+      promoDiscount: _promoDiscount,
+    );
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -80,11 +94,30 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(widget.stay.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                            Text(
+                              widget.stay.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
                             const SizedBox(height: 4),
-                            Text('${widget.stay.area}, ${widget.stay.city}', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                            Text(
+                              '${widget.stay.area}, ${widget.stay.city}',
+                              style: const TextStyle(
+                                color: AppTheme.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
                             const SizedBox(height: 6),
-                            Text(widget.selectedRoom.name, style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primary, fontSize: 13)),
+                            Text(
+                              widget.selectedRoom.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.primary,
+                                fontSize: 13,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -104,17 +137,30 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Duration of Stay', style: TextStyle(fontWeight: FontWeight.w600)),
+                          const Text(
+                            'Duration of Stay',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
                           Row(
                             children: [
                               IconButton(
                                 icon: const Icon(Icons.remove_circle_outline),
-                                onPressed: _nights > 1 ? () => setState(() => _nights--) : null,
+                                onPressed: _nights > 1
+                                    ? () => setState(() => _nights--)
+                                    : null,
                               ),
-                              Text('$_nights Nights', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                              Text(
+                                '$_nights Nights',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
                               IconButton(
                                 icon: const Icon(Icons.add_circle_outline),
-                                onPressed: () => setState(() => _nights++),
+                                onPressed: _nights < 14
+                                    ? () => setState(() => _nights++)
+                                    : null,
                               ),
                             ],
                           ),
@@ -130,9 +176,20 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                           ),
                           child: Row(
                             children: const [
-                              Icon(Icons.check_circle_rounded, color: AppTheme.primary, size: 18),
+                              Icon(
+                                Icons.check_circle_rounded,
+                                color: AppTheme.primary,
+                                size: 18,
+                              ),
                               SizedBox(width: 8),
-                              Text('10% Student Discount Unlocked!', style: TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.bold, fontSize: 12)),
+                              Text(
+                                '10% Student Discount Unlocked!',
+                                style: TextStyle(
+                                  color: AppTheme.primaryDark,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -144,12 +201,25 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
               const SizedBox(height: 20),
 
               // Guest Details Input
-              const Text('Guest Identification Details (Required)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
+              const Text(
+                'Guest Identification Details (Required)',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
               const SizedBox(height: 8),
-              const Text('Pakistani hostels require verified CNIC information at check-in.', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+              const Text(
+                'Pakistani hostels require verified CNIC information at check-in.',
+                style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+              ),
               const SizedBox(height: 12),
 
-              const Text('Full Name', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text(
+                'Full Name',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _nameController,
@@ -157,7 +227,10 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
               ),
               const SizedBox(height: 12),
 
-              const Text('CNIC Number', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text(
+                'CNIC Number',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _cnicController,
@@ -169,7 +242,10 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
               ),
               const SizedBox(height: 12),
 
-              const Text('Phone Number', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text(
+                'Phone Number',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _phoneController,
@@ -183,7 +259,10 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
               const SizedBox(height: 24),
 
               // Promo Code Input
-              const Text('Promo Voucher Code', style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text(
+                'Promo Voucher Code',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
               Row(
                 children: [
@@ -199,7 +278,10 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                   ElevatedButton(
                     onPressed: _applyPromo,
                     style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
                     ),
                     child: const Text('Apply'),
                   ),
@@ -211,7 +293,9 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                   child: Text(
                     _promoMessage!,
                     style: TextStyle(
-                      color: _promoDiscount > 0 ? AppTheme.primary : AppTheme.error,
+                      color: _promoDiscount > 0
+                          ? AppTheme.primary
+                          : AppTheme.error,
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                     ),
@@ -227,16 +311,40 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Price Breakdown', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      const Text(
+                        'Price Breakdown',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
                       const SizedBox(height: 12),
-                      _buildPriceRow('Room Subtotal (${widget.selectedRoom.pricePerNight.toInt()} x $_nights nights)', 'PKR ${roomSubtotal.toInt()}'),
-                      _buildPriceRow('BookMe Service Fee', 'PKR ${serviceFee.toInt()}'),
-                      if (studentDiscount > 0)
-                        _buildPriceRow('Student Discount (10% OFF)', '- PKR ${studentDiscount.toInt()}', isDiscount: true),
+                      _buildPriceRow(
+                        'Room Subtotal (${widget.selectedRoom.pricePerNight.toInt()} x $_nights nights)',
+                        'PKR ${price.roomSubtotal.toInt()}',
+                      ),
+                      _buildPriceRow(
+                        'BookMe Service Fee',
+                        'PKR ${price.serviceFee.toInt()}',
+                      ),
+                      if (price.studentDiscount > 0)
+                        _buildPriceRow(
+                          'Student Discount (10% OFF)',
+                          '- PKR ${price.studentDiscount.toInt()}',
+                          isDiscount: true,
+                        ),
                       if (_promoDiscount > 0)
-                        _buildPriceRow('Promo Voucher Discount', '- PKR ${_promoDiscount.toInt()}', isDiscount: true),
+                        _buildPriceRow(
+                          'Promo Voucher Discount',
+                          '- PKR ${_promoDiscount.toInt()}',
+                          isDiscount: true,
+                        ),
                       const Divider(height: 20),
-                      _buildPriceRow('Total Amount', 'PKR ${totalAmount.toInt()}', isTotal: true),
+                      _buildPriceRow(
+                        'Total Amount',
+                        'PKR ${price.total.toInt()}',
+                        isTotal: true,
+                      ),
                     ],
                   ),
                 ),
@@ -250,23 +358,30 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                 child: ElevatedButton(
                   onPressed: () {
                     final booking = BookingModel(
-                      bookingCode: 'BM-${(1000 + (DateTime.now().millisecond % 9000))}',
+                      bookingCode:
+                          'BM-${(1000 + (DateTime.now().millisecond % 9000))}',
                       stay: widget.stay,
                       room: widget.selectedRoom,
                       checkIn: DateTime.now().add(const Duration(days: 2)),
                       checkOut: DateTime.now().add(Duration(days: 2 + _nights)),
                       nights: _nights,
                       guestCount: _guestCount,
-                      guestName: _nameController.text.isEmpty ? 'Ali Raza' : _nameController.text,
-                      cnicNumber: _cnicController.text.isEmpty ? '61101-1234567-1' : _cnicController.text,
-                      guestPhone: _phoneController.text.isEmpty ? '+92 300 1234567' : _phoneController.text,
-                      roomSubtotal: roomSubtotal,
-                      serviceFee: serviceFee,
-                      studentDiscount: studentDiscount,
+                      guestName: _nameController.text.isEmpty
+                          ? 'Ali Raza'
+                          : _nameController.text,
+                      cnicNumber: _cnicController.text.isEmpty
+                          ? '61101-1234567-1'
+                          : _cnicController.text,
+                      guestPhone: _phoneController.text.isEmpty
+                          ? '+92 300 1234567'
+                          : _phoneController.text,
+                      roomSubtotal: price.roomSubtotal,
+                      serviceFee: price.serviceFee,
+                      studentDiscount: price.studentDiscount,
                       promoDiscount: _promoDiscount,
-                      totalAmount: totalAmount,
+                      totalAmount: price.total,
                       paymentMethod: 'JazzCash',
-                      status: BookingStatus.confirmed,
+                      status: BookingStatus.pending,
                       bookingDate: DateTime.now(),
                       qrCodeData: 'BOOKME-PASS-BM-CONFIRMED',
                     );
@@ -287,7 +402,12 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
     );
   }
 
-  Widget _buildPriceRow(String label, String value, {bool isDiscount = false, bool isTotal = false}) {
+  Widget _buildPriceRow(
+    String label,
+    String value, {
+    bool isDiscount = false,
+    bool isTotal = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
@@ -296,16 +416,24 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
           Text(
             label,
             style: TextStyle(
-              color: isDiscount ? AppTheme.primaryDark : (isTotal ? AppTheme.textPrimary : AppTheme.textSecondary),
-              fontWeight: (isTotal || isDiscount) ? FontWeight.bold : FontWeight.normal,
+              color: isDiscount
+                  ? AppTheme.primaryDark
+                  : (isTotal ? AppTheme.textPrimary : AppTheme.textSecondary),
+              fontWeight: (isTotal || isDiscount)
+                  ? FontWeight.bold
+                  : FontWeight.normal,
               fontSize: isTotal ? 16 : 13,
             ),
           ),
           Text(
             value,
             style: TextStyle(
-              color: isDiscount ? AppTheme.primaryDark : (isTotal ? AppTheme.primary : AppTheme.textPrimary),
-              fontWeight: (isTotal || isDiscount) ? FontWeight.bold : FontWeight.w600,
+              color: isDiscount
+                  ? AppTheme.primaryDark
+                  : (isTotal ? AppTheme.primary : AppTheme.textPrimary),
+              fontWeight: (isTotal || isDiscount)
+                  ? FontWeight.bold
+                  : FontWeight.w600,
               fontSize: isTotal ? 18 : 14,
             ),
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../data/dummy_data.dart';
 import 'add_listing_wizard_screen.dart';
@@ -18,7 +19,13 @@ class HostDashboardScreen extends StatelessWidget {
           TextButton.icon(
             onPressed: onSwitchToGuestMode,
             icon: const Icon(Icons.swap_horiz_rounded, color: AppTheme.primary),
-            label: const Text('Guest Mode', style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold)),
+            label: const Text(
+              'Guest Mode',
+              style: TextStyle(
+                color: AppTheme.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -41,11 +48,30 @@ class HostDashboardScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: const [
-                          Text('Total Earnings', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                          Text(
+                            'Total Earnings',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
                           SizedBox(height: 6),
-                          Text('PKR 45,500', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                          Text(
+                            'PKR 45,500',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           SizedBox(height: 4),
-                          Text('Payouts on Fridays', style: TextStyle(color: Colors.white54, fontSize: 10)),
+                          Text(
+                            'Payouts on Fridays',
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: 10,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -61,11 +87,30 @@ class HostDashboardScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: const [
-                          Text('Active Bookings', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                          Text(
+                            'Active Bookings',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
                           SizedBox(height: 6),
-                          Text('3 Guests', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                          Text(
+                            '3 Guests',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           SizedBox(height: 4),
-                          Text('2 Check-ins today', style: TextStyle(color: Colors.white54, fontSize: 10)),
+                          Text(
+                            '2 Check-ins today',
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: 10,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -85,7 +130,9 @@ class HostDashboardScreen extends StatelessWidget {
                       ),
                       onPressed: () {
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const AddListingWizardScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const AddListingWizardScreen(),
+                          ),
                         );
                       },
                       icon: const Icon(Icons.add_business_rounded),
@@ -100,7 +147,11 @@ class HostDashboardScreen extends StatelessWidget {
                       ),
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('QR Scanner Active: Ready to scan guest check-in pass.')),
+                          const SnackBar(
+                            content: Text(
+                              'QR Scanner Active: Ready to scan guest check-in pass.',
+                            ),
+                          ),
                         );
                       },
                       icon: const Icon(Icons.qr_code_scanner_rounded),
@@ -113,7 +164,14 @@ class HostDashboardScreen extends StatelessWidget {
               const SizedBox(height: 28),
 
               // Incoming Booking Requests
-              const Text('Incoming Booking Requests', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
+              const Text(
+                'Incoming Booking Requests',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
               const SizedBox(height: 12),
 
               Card(
@@ -125,19 +183,39 @@ class HostDashboardScreen extends StatelessWidget {
                         children: [
                           const CircleAvatar(
                             radius: 20,
-                            backgroundImage: NetworkImage('https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200'),
+                            backgroundImage: NetworkImage(
+                              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200',
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: const [
-                                Text('Hamza Khan (Student Verified)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                Text('Scholar\'s Haven • 4-Bed Dorm', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                                Text(
+                                  'Hamza Khan (Student Verified)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Text(
+                                  'Scholar\'s Haven • 4-Bed Dorm',
+                                  style: TextStyle(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                          const Text('PKR 7,500', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary)),
+                          const Text(
+                            'PKR 7,500',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.primary,
+                            ),
+                          ),
                         ],
                       ),
                       const Divider(height: 20),
@@ -145,7 +223,9 @@ class HostDashboardScreen extends StatelessWidget {
                         children: [
                           Expanded(
                             child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(foregroundColor: AppTheme.error),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppTheme.error,
+                              ),
                               onPressed: () {},
                               child: const Text('Decline'),
                             ),
@@ -155,7 +235,12 @@ class HostDashboardScreen extends StatelessWidget {
                             child: ElevatedButton(
                               onPressed: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Booking accepted! Guest notified.'), backgroundColor: AppTheme.success),
+                                  const SnackBar(
+                                    content: Text(
+                                      'Booking accepted! Guest notified.',
+                                    ),
+                                    backgroundColor: AppTheme.success,
+                                  ),
                                 );
                               },
                               child: const Text('Accept Booking'),
@@ -171,7 +256,14 @@ class HostDashboardScreen extends StatelessWidget {
               const SizedBox(height: 28),
 
               // My Properties List
-              const Text('My Listed Properties', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.textPrimary)),
+              const Text(
+                'My Listed Properties',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
               const SizedBox(height: 12),
 
               Card(
@@ -185,8 +277,21 @@ class HostDashboardScreen extends StatelessWidget {
                       fit: BoxFit.cover,
                     ),
                   ),
-                  title: Text(DummyData.stays.first.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  subtitle: const Text('Status: LIVE • Sector H-12, Islamabad', style: TextStyle(color: AppTheme.primary, fontSize: 12, fontWeight: FontWeight.bold)),
+                  title: Text(
+                    DummyData.stays.first.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Status: LIVE • Sector H-12, Islamabad',
+                    style: TextStyle(
+                      color: AppTheme.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   trailing: IconButton(
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () {},

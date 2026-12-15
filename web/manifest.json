@@ -1,11 +1,11 @@
 {
-    "name": "bookme_current",
-    "short_name": "bookme_current",
+    "name": "BookMe",
+    "short_name": "BookMe",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F5F7FB",
+    "theme_color": "#4338FF",
+    "description": "Find and book verified stays in Islamabad and Rawalpindi.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

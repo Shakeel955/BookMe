@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../models/stay_model.dart';
 import '../../services/database_service.dart';
@@ -65,7 +66,13 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Filter Stays', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                      const Text(
+                        'Filter Stays',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       IconButton(
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.of(context).pop(),
@@ -73,11 +80,16 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text('Stay Type', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Text(
+                    'Stay Type',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
-                    children: ['All', 'Hostel', 'Hotel', 'Guest House'].map((cat) {
+                    children: ['All', 'Hostel', 'Hotel', 'Guest House'].map((
+                      cat,
+                    ) {
                       final selected = _activeCategory == cat;
                       return ChoiceChip(
                         label: Text(cat),
@@ -94,8 +106,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Max Price / Night', style: TextStyle(fontWeight: FontWeight.w600)),
-                      Text('PKR ${_maxPrice.toInt()}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary)),
+                      const Text(
+                        'Max Price / Night',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        'PKR ${_maxPrice.toInt()}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primary,
+                        ),
+                      ),
                     ],
                   ),
                   Slider(
@@ -136,11 +157,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
       backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: Text(
-          widget.searchQuery.isNotEmpty ? 'Stays in "${widget.searchQuery}"' : 'Search Results',
+          widget.searchQuery.isNotEmpty
+              ? 'Stays in "${widget.searchQuery}"'
+              : 'Search Results',
         ),
         actions: [
           IconButton(
-            icon: Icon(_isMapView ? Icons.format_list_bulleted_rounded : Icons.map_rounded),
+            icon: Icon(
+              _isMapView
+                  ? Icons.format_list_bulleted_rounded
+                  : Icons.map_rounded,
+            ),
             onPressed: () => setState(() => _isMapView = !_isMapView),
             tooltip: _isMapView ? 'Show List' : 'Show Map',
           ),
@@ -161,7 +188,10 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
               children: [
                 Text(
                   '${_filteredStays.length} stays found',
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: _showFilterModal,
@@ -174,7 +204,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
 
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppTheme.primary),
+                  )
                 : (_isMapView ? _buildMapView() : _buildListView()),
           ),
         ],
@@ -188,11 +220,21 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: const [
-            Icon(Icons.search_off_rounded, size: 64, color: AppTheme.textSecondary),
+            Icon(
+              Icons.search_off_rounded,
+              size: 64,
+              color: AppTheme.textSecondary,
+            ),
             SizedBox(height: 16),
-            Text('No Stays Found', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              'No Stays Found',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             SizedBox(height: 8),
-            Text('Try adjusting your budget slider or filters.', style: TextStyle(color: AppTheme.textSecondary)),
+            Text(
+              'Try adjusting your budget slider or filters.',
+              style: TextStyle(color: AppTheme.textSecondary),
+            ),
           ],
         ),
       );
@@ -210,7 +252,9 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             child: InkWell(
               onTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => StayDetailScreen(stay: stay)),
+                  MaterialPageRoute(
+                    builder: (_) => StayDetailScreen(stay: stay),
+                  ),
                 );
               },
               child: Column(
@@ -228,18 +272,29 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                         top: 12,
                         right: 12,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.75),
+                            color: Colors.black.withValues(alpha: 0.75),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.shield_rounded, color: AppTheme.primary, size: 14),
+                              const Icon(
+                                Icons.shield_rounded,
+                                color: AppTheme.primary,
+                                size: 14,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 'Safety ${stay.safetyScore}/100',
-                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ],
                           ),
@@ -250,14 +305,21 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                           top: 12,
                           left: 12,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: AppTheme.accent,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: const Text(
                               'STUDENT PICK 🎓',
-                              style: TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: Colors.black,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
@@ -274,18 +336,28 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                             Expanded(
                               child: Text(
                                 stay.name,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             Row(
                               children: [
-                                const Icon(Icons.star_rounded, color: AppTheme.accent, size: 18),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  color: AppTheme.accent,
+                                  size: 18,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${stay.rating}',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ],
                             ),
@@ -294,13 +366,20 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                         const SizedBox(height: 6),
                         Text(
                           '📍 ${stay.area}, ${stay.city}',
-                          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                          style: const TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 13,
+                          ),
                         ),
                         if (stay.nearbyCampuses.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(
                             '🎓 ${stay.nearbyCampuses.first.distanceKm} from ${stay.nearbyCampuses.first.campusName}',
-                            style: const TextStyle(color: AppTheme.primaryDark, fontSize: 12, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              color: AppTheme.primaryDark,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                         const SizedBox(height: 12),
@@ -314,19 +393,35 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                               children: [
                                 Text(
                                   'PKR ${stay.startingPricePerNight.toInt()}',
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.primary),
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.primary,
+                                  ),
                                 ),
-                                const Text('/ night starting', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
+                                const Text(
+                                  '/ night starting',
+                                  style: TextStyle(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 11,
+                                  ),
+                                ),
                               ],
                             ),
                             ElevatedButton(
                               onPressed: () {
                                 Navigator.of(context).push(
-                                  MaterialPageRoute(builder: (_) => StayDetailScreen(stay: stay)),
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        StayDetailScreen(stay: stay),
+                                  ),
                                 );
                               },
                               style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 10,
+                                ),
                                 visualDensity: VisualDensity.compact,
                               ),
                               child: const Text('View Details'),
@@ -354,14 +449,24 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.map_outlined, size: 80, color: AppTheme.primary),
+                const Icon(
+                  Icons.map_outlined,
+                  size: 80,
+                  color: AppTheme.primary,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   'Interactive Map View (${_filteredStays.length} Stays)',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
-                const Text('Showing stays across Islamabad & Rawalpindi areas', style: TextStyle(color: AppTheme.textSecondary)),
+                const Text(
+                  'Showing stays across Islamabad & Rawalpindi areas',
+                  style: TextStyle(color: AppTheme.textSecondary),
+                ),
               ],
             ),
           ),
@@ -392,13 +497,20 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                           children: [
                             Text(
                               _filteredStays.first.name,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
                               'PKR ${_filteredStays.first.startingPricePerNight.toInt()} / night',
-                              style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold, fontSize: 13),
+                              style: const TextStyle(
+                                color: AppTheme.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -406,11 +518,17 @@ class _SearchResultsScreenState extends State<SearchResultsScreen> {
                       ElevatedButton(
                         onPressed: () {
                           Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => StayDetailScreen(stay: _filteredStays.first)),
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  StayDetailScreen(stay: _filteredStays.first),
+                            ),
                           );
                         },
                         style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                           visualDensity: VisualDensity.compact,
                         ),
                         child: const Text('Open'),

@@ -1,9 +1,4 @@
-enum StudentVerificationStatus {
-  none,
-  pending,
-  verified,
-  rejected,
-}
+enum StudentVerificationStatus { none, pending, verified, rejected }
 
 class UserModel {
   final String id;
@@ -50,5 +45,40 @@ class UserModel {
       studentStatus: studentStatus ?? this.studentStatus,
       isHost: isHost ?? this.isHost,
     );
+  }
+
+  factory UserModel.fromMap(Map<String, dynamic> map) {
+    final statusIndex = map['studentStatus'] is int
+        ? map['studentStatus'] as int
+        : StudentVerificationStatus.none.index;
+    final safeStatusIndex = statusIndex
+        .clamp(0, StudentVerificationStatus.values.length - 1)
+        .toInt();
+
+    return UserModel(
+      id: map['id']?.toString() ?? '',
+      name: map['name']?.toString() ?? '',
+      email: map['email']?.toString() ?? '',
+      phone: map['phone']?.toString() ?? '',
+      university: map['university']?.toString() ?? '',
+      cnicNumber: map['cnicNumber']?.toString() ?? '',
+      avatarUrl: map['avatarUrl']?.toString() ?? '',
+      studentStatus: StudentVerificationStatus.values[safeStatusIndex],
+      isHost: map['isHost'] == true,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'university': university,
+      'cnicNumber': cnicNumber,
+      'avatarUrl': avatarUrl,
+      'studentStatus': studentStatus.index,
+      'isHost': isHost,
+    };
   }
 }

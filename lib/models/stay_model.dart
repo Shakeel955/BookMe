@@ -8,6 +8,22 @@ class CampusDistance {
     required this.distanceKm,
     required this.travelTimeMins,
   });
+
+  factory CampusDistance.fromMap(Map<String, dynamic> map) {
+    return CampusDistance(
+      campusName: map['campusName']?.toString() ?? '',
+      distanceKm: map['distanceKm']?.toString() ?? '',
+      travelTimeMins: (map['travelTimeMins'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'campusName': campusName,
+      'distanceKm': distanceKm,
+      'travelTimeMins': travelTimeMins,
+    };
+  }
 }
 
 class RoomOption {
@@ -26,6 +42,32 @@ class RoomOption {
     required this.capacityInfo,
     required this.features,
   });
+
+  factory RoomOption.fromMap(Map<String, dynamic> map) {
+    return RoomOption(
+      id: map['id']?.toString() ?? '',
+      name: map['name']?.toString() ?? '',
+      pricePerNight: (map['pricePerNight'] as num?)?.toDouble() ?? 0,
+      bedsAvailable: (map['bedsAvailable'] as num?)?.toInt() ?? 0,
+      capacityInfo: map['capacityInfo']?.toString() ?? '',
+      features:
+          (map['features'] as List?)
+              ?.map((feature) => feature.toString())
+              .toList() ??
+          const [],
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'pricePerNight': pricePerNight,
+      'bedsAvailable': bedsAvailable,
+      'capacityInfo': capacityInfo,
+      'features': features,
+    };
+  }
 }
 
 class StayReview {
@@ -50,6 +92,34 @@ class StayReview {
     required this.foodRating,
     required this.staffRating,
   });
+
+  factory StayReview.fromMap(Map<String, dynamic> map) {
+    return StayReview(
+      id: map['id']?.toString() ?? '',
+      userName: map['userName']?.toString() ?? '',
+      userAvatar: map['userAvatar']?.toString() ?? '',
+      rating: (map['rating'] as num?)?.toDouble() ?? 0,
+      date: map['date']?.toString() ?? '',
+      comment: map['comment']?.toString() ?? '',
+      cleanlinessRating: (map['cleanlinessRating'] as num?)?.toDouble() ?? 0,
+      foodRating: (map['foodRating'] as num?)?.toDouble() ?? 0,
+      staffRating: (map['staffRating'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'userName': userName,
+      'userAvatar': userAvatar,
+      'rating': rating,
+      'date': date,
+      'comment': comment,
+      'cleanlinessRating': cleanlinessRating,
+      'foodRating': foodRating,
+      'staffRating': staffRating,
+    };
+  }
 }
 
 class StayModel {
@@ -67,13 +137,15 @@ class StayModel {
   final List<String> photos;
   final String description;
   final List<CampusDistance> nearbyCampuses;
-  final List<String> amenities; // Wi-Fi, Study Desk, Meals, Generator, Security Guard, Laundry
+  final List<String>
+  amenities; // Wi-Fi, Study Desk, Meals, Generator, Security Guard, Laundry
   final List<String> houseRules; // Quiet hours, Visitor policy, Smoking policy
   final String cancellationPolicy; // Flexible, Moderate, Strict
   final List<RoomOption> rooms;
   final List<StayReview> reviews;
   final bool isStudentPick;
   final bool isPopular;
+  final String hostId;
 
   StayModel({
     required this.id,
@@ -97,5 +169,121 @@ class StayModel {
     required this.reviews,
     this.isStudentPick = false,
     this.isPopular = false,
+    this.hostId = '',
   });
+
+  StayModel withHostId(String hostId) {
+    return StayModel(
+      id: id,
+      name: name,
+      type: type,
+      area: area,
+      city: city,
+      address: address,
+      rating: rating,
+      reviewCount: reviewCount,
+      safetyScore: safetyScore,
+      foodRating: foodRating,
+      startingPricePerNight: startingPricePerNight,
+      photos: photos,
+      description: description,
+      nearbyCampuses: nearbyCampuses,
+      amenities: amenities,
+      houseRules: houseRules,
+      cancellationPolicy: cancellationPolicy,
+      rooms: rooms,
+      reviews: reviews,
+      isStudentPick: isStudentPick,
+      isPopular: isPopular,
+      hostId: hostId,
+    );
+  }
+
+  factory StayModel.fromMap(Map<String, dynamic> map) {
+    return StayModel(
+      id: map['id']?.toString() ?? '',
+      name: map['name']?.toString() ?? '',
+      type: map['type']?.toString() ?? 'Hostel',
+      area: map['area']?.toString() ?? '',
+      city: map['city']?.toString() ?? '',
+      address: map['address']?.toString() ?? '',
+      rating: (map['rating'] as num?)?.toDouble() ?? 0,
+      reviewCount: (map['reviewCount'] as num?)?.toInt() ?? 0,
+      safetyScore: (map['safetyScore'] as num?)?.toInt() ?? 0,
+      foodRating: (map['foodRating'] as num?)?.toDouble() ?? 0,
+      startingPricePerNight:
+          (map['startingPricePerNight'] as num?)?.toDouble() ?? 0,
+      photos:
+          (map['photos'] as List?)?.map((photo) => photo.toString()).toList() ??
+          const [],
+      description: map['description']?.toString() ?? '',
+      nearbyCampuses:
+          (map['nearbyCampuses'] as List?)
+              ?.whereType<Map>()
+              .map(
+                (campus) =>
+                    CampusDistance.fromMap(Map<String, dynamic>.from(campus)),
+              )
+              .toList() ??
+          const [],
+      amenities:
+          (map['amenities'] as List?)
+              ?.map((amenity) => amenity.toString())
+              .toList() ??
+          const [],
+      houseRules:
+          (map['houseRules'] as List?)
+              ?.map((rule) => rule.toString())
+              .toList() ??
+          const [],
+      cancellationPolicy: map['cancellationPolicy']?.toString() ?? 'Flexible',
+      rooms:
+          (map['rooms'] as List?)
+              ?.whereType<Map>()
+              .map(
+                (room) => RoomOption.fromMap(Map<String, dynamic>.from(room)),
+              )
+              .toList() ??
+          const [],
+      reviews:
+          (map['reviews'] as List?)
+              ?.whereType<Map>()
+              .map(
+                (review) =>
+                    StayReview.fromMap(Map<String, dynamic>.from(review)),
+              )
+              .toList() ??
+          const [],
+      isStudentPick: map['isStudentPick'] == true,
+      isPopular: map['isPopular'] == true,
+      hostId: map['hostId']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'type': type,
+      'area': area,
+      'city': city,
+      'address': address,
+      'rating': rating,
+      'reviewCount': reviewCount,
+      'safetyScore': safetyScore,
+      'foodRating': foodRating,
+      'startingPricePerNight': startingPricePerNight,
+      'photos': photos,
+      'description': description,
+      'nearbyCampuses': nearbyCampuses.map((campus) => campus.toMap()).toList(),
+      'amenities': amenities,
+      'houseRules': houseRules,
+      'cancellationPolicy': cancellationPolicy,
+      'rooms': rooms.map((room) => room.toMap()).toList(),
+      'reviews': reviews.map((review) => review.toMap()).toList(),
+      'isStudentPick': isStudentPick,
+      'isPopular': isPopular,
+      'hostId': hostId,
+    };
+  }
 }

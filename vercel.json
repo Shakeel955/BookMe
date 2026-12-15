@@ -1,9 +1,10 @@
 {
   "cleanUrls": true,
+  "outputDirectory": "build/web",
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "/build/web/$1"
+      "destination": "/index.html"
     }
   ]
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../models/booking_model.dart';
 
@@ -22,7 +23,9 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
   void _submitReview() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Review submitted! Thank you for helping fellow students.'),
+        content: Text(
+          'Review submitted! Thank you for helping fellow students.',
+        ),
         backgroundColor: AppTheme.success,
       ),
     );
@@ -42,14 +45,23 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
             children: [
               Text(
                 widget.booking.stay.name,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 4),
-              Text(widget.booking.room.name, style: const TextStyle(color: AppTheme.textSecondary)),
+              Text(
+                widget.booking.room.name,
+                style: const TextStyle(color: AppTheme.textSecondary),
+              ),
               const SizedBox(height: 24),
 
               // Overall Star Rating Slider
-              const Text('Overall Rating', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text(
+                'Overall Rating',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -58,10 +70,13 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
                   (index) => IconButton(
                     iconSize: 36,
                     icon: Icon(
-                      index < _overallRating ? Icons.star_rounded : Icons.star_border_rounded,
+                      index < _overallRating
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
                       color: AppTheme.accent,
                     ),
-                    onPressed: () => setState(() => _overallRating = (index + 1).toDouble()),
+                    onPressed: () =>
+                        setState(() => _overallRating = (index + 1).toDouble()),
                   ),
                 ),
               ),
@@ -69,13 +84,28 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
               const SizedBox(height: 20),
 
               // Detailed category ratings
-              _buildCategoryRatingSlider('Cleanliness', _cleanlinessRating, (val) => setState(() => _cleanlinessRating = val)),
-              _buildCategoryRatingSlider('Mess & Food Quality', _foodRating, (val) => setState(() => _foodRating = val)),
-              _buildCategoryRatingSlider('Staff & Warden Behaviour', _staffRating, (val) => setState(() => _staffRating = val)),
+              _buildCategoryRatingSlider(
+                'Cleanliness',
+                _cleanlinessRating,
+                (val) => setState(() => _cleanlinessRating = val),
+              ),
+              _buildCategoryRatingSlider(
+                'Mess & Food Quality',
+                _foodRating,
+                (val) => setState(() => _foodRating = val),
+              ),
+              _buildCategoryRatingSlider(
+                'Staff & Warden Behaviour',
+                _staffRating,
+                (val) => setState(() => _staffRating = val),
+              ),
 
               const SizedBox(height: 24),
 
-              const Text('Share your Experience', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text(
+                'Share your Experience',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
               const SizedBox(height: 8),
               TextField(
                 controller: _commentController,
@@ -102,7 +132,11 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
     );
   }
 
-  Widget _buildCategoryRatingSlider(String title, double value, ValueChanged<double> onChanged) {
+  Widget _buildCategoryRatingSlider(
+    String title,
+    double value,
+    ValueChanged<double> onChanged,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12.0),
       child: Column(
@@ -111,8 +145,20 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              Text('⭐ ${value.toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.accent)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+              Text(
+                '⭐ ${value.toStringAsFixed(1)}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.accent,
+                ),
+              ),
             ],
           ),
           Slider(

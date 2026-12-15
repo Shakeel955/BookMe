@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../models/booking_model.dart';
 import 'write_review_screen.dart';
@@ -31,7 +32,11 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             onPressed: () {
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Booking cancelled successfully. Refund initiated.')),
+                const SnackBar(
+                  content: Text(
+                    'Booking cancelled successfully. Refund initiated.',
+                  ),
+                ),
               );
               Navigator.of(context).pop();
             },
@@ -44,20 +49,22 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
   void _changeDates() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Date change request sent to host for approval.')),
+      const SnackBar(
+        content: Text('Date change request sent to host for approval.'),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final booking = widget.booking;
-    final isUpcoming = booking.status == BookingStatus.confirmed || booking.status == BookingStatus.pending;
+    final isUpcoming =
+        booking.status == BookingStatus.confirmed ||
+        booking.status == BookingStatus.pending;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: Text('Trip Details (${booking.bookingCode})'),
-      ),
+      appBar: AppBar(title: Text('Trip Details (${booking.bookingCode})')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
@@ -74,15 +81,22 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
-                              color: isUpcoming ? AppTheme.primaryLight : AppTheme.border,
+                              color: isUpcoming
+                                  ? AppTheme.primaryLight
+                                  : AppTheme.border,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               isUpcoming ? 'UPCOMING TRIP' : 'COMPLETED',
                               style: TextStyle(
-                                color: isUpcoming ? AppTheme.primaryDark : AppTheme.textSecondary,
+                                color: isUpcoming
+                                    ? AppTheme.primaryDark
+                                    : AppTheme.textSecondary,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 11,
                               ),
@@ -90,7 +104,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                           ),
                           Text(
                             booking.bookingCode,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                           ),
                         ],
                       ),
@@ -111,11 +128,30 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(booking.stay.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                                Text(
+                                  booking.stay.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
                                 const SizedBox(height: 4),
-                                Text('${booking.stay.area}, ${booking.stay.city}', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                                Text(
+                                  '${booking.stay.area}, ${booking.stay.city}',
+                                  style: const TextStyle(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
                                 const SizedBox(height: 6),
-                                Text(booking.room.name, style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w600, fontSize: 12)),
+                                Text(
+                                  booking.room.name,
+                                  style: const TextStyle(
+                                    color: AppTheme.primary,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -131,9 +167,19 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                         ),
                         child: Column(
                           children: [
-                            const Icon(Icons.qr_code_2_rounded, size: 120, color: AppTheme.secondary),
+                            const Icon(
+                              Icons.qr_code_2_rounded,
+                              size: 120,
+                              color: AppTheme.secondary,
+                            ),
                             const SizedBox(height: 6),
-                            const Text('Show this QR Code at Hostel Reception for Check-in', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+                            const Text(
+                              'Show this QR Code at Hostel Reception for Check-in',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -151,7 +197,11 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Calling Hostel Warden at +92 300 9876543...')),
+                          const SnackBar(
+                            content: Text(
+                              'Calling Hostel Warden at +92 300 9876543...',
+                            ),
+                          ),
                         );
                       },
                       icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
@@ -163,7 +213,9 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Opening Google Maps directions...')),
+                          const SnackBar(
+                            content: Text('Opening Google Maps directions...'),
+                          ),
                         );
                       },
                       icon: const Icon(Icons.directions_rounded, size: 18),
@@ -183,11 +235,21 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     children: [
                       _buildRow('Guest Name', booking.guestName),
                       _buildRow('CNIC Number', booking.cnicNumber),
-                      _buildRow('Check-in Date', '${booking.checkIn.day}/${booking.checkIn.month}/${booking.checkIn.year} (2:00 PM)'),
-                      _buildRow('Check-out Date', '${booking.checkOut.day}/${booking.checkOut.month}/${booking.checkOut.year} (12:00 PM)'),
+                      _buildRow(
+                        'Check-in Date',
+                        '${booking.checkIn.day}/${booking.checkIn.month}/${booking.checkIn.year} (2:00 PM)',
+                      ),
+                      _buildRow(
+                        'Check-out Date',
+                        '${booking.checkOut.day}/${booking.checkOut.month}/${booking.checkOut.year} (12:00 PM)',
+                      ),
                       _buildRow('Payment Method', booking.paymentMethod),
                       const Divider(height: 20),
-                      _buildRow('Total Paid', 'PKR ${booking.totalAmount.toInt()}', isBold: true),
+                      _buildRow(
+                        'Total Paid',
+                        'PKR ${booking.totalAmount.toInt()}',
+                        isBold: true,
+                      ),
                     ],
                   ),
                 ),
@@ -248,8 +310,18 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
-          Text(val, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.w600, color: isBold ? AppTheme.primary : AppTheme.textPrimary, fontSize: isBold ? 15 : 13)),
+          Text(
+            title,
+            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+          ),
+          Text(
+            val,
+            style: TextStyle(
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+              color: isBold ? AppTheme.primary : AppTheme.textPrimary,
+              fontSize: isBold ? 15 : 13,
+            ),
+          ),
         ],
       ),
     );

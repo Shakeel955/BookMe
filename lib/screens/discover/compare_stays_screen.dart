@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../models/stay_model.dart';
 import '../stay_details/stay_detail_screen.dart';
@@ -17,9 +18,7 @@ class CompareStaysScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text('Compare Stays'),
-      ),
+      appBar: AppBar(title: const Text('Compare Stays')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -39,7 +38,8 @@ class CompareStaysScreen extends StatelessWidget {
               title: 'Starting Price / Night',
               value1: 'PKR ${stay1.startingPricePerNight.toInt()}',
               value2: 'PKR ${stay2.startingPricePerNight.toInt()}',
-              highlight1: stay1.startingPricePerNight < stay2.startingPricePerNight,
+              highlight1:
+                  stay1.startingPricePerNight < stay2.startingPricePerNight,
             ),
             _buildComparisonRow(
               title: 'Safety Score (0-100)',
@@ -61,8 +61,12 @@ class CompareStaysScreen extends StatelessWidget {
             ),
             _buildComparisonRow(
               title: 'Nearest Campus',
-              value1: stay1.nearbyCampuses.isNotEmpty ? '${stay1.nearbyCampuses.first.campusName} (${stay1.nearbyCampuses.first.distanceKm})' : 'N/A',
-              value2: stay2.nearbyCampuses.isNotEmpty ? '${stay2.nearbyCampuses.first.campusName} (${stay2.nearbyCampuses.first.distanceKm})' : 'N/A',
+              value1: stay1.nearbyCampuses.isNotEmpty
+                  ? '${stay1.nearbyCampuses.first.campusName} (${stay1.nearbyCampuses.first.distanceKm})'
+                  : 'N/A',
+              value2: stay2.nearbyCampuses.isNotEmpty
+                  ? '${stay2.nearbyCampuses.first.campusName} (${stay2.nearbyCampuses.first.distanceKm})'
+                  : 'N/A',
             ),
             _buildComparisonRow(
               title: 'Cancellation Policy',
@@ -76,16 +80,26 @@ class CompareStaysScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppTheme.primaryLight,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.primary.withOpacity(0.3)),
+                border: Border.all(
+                  color: AppTheme.primary.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.stars_rounded, color: AppTheme.primary, size: 28),
+                  const Icon(
+                    Icons.stars_rounded,
+                    color: AppTheme.primary,
+                    size: 28,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'Best Value Verdict: ${stay1.startingPricePerNight < stay2.startingPricePerNight ? stay1.name : stay2.name} offers better student pricing!',
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryDark, fontSize: 13),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryDark,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -118,12 +132,18 @@ class CompareStaysScreen extends StatelessWidget {
                   stay.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${stay.area}, ${stay.city}',
-                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
@@ -135,7 +155,9 @@ class CompareStaysScreen extends StatelessWidget {
                     ),
                     onPressed: () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => StayDetailScreen(stay: stay)),
+                        MaterialPageRoute(
+                          builder: (_) => StayDetailScreen(stay: stay),
+                        ),
                       );
                     },
                     child: const Text('View', style: TextStyle(fontSize: 12)),
@@ -166,7 +188,14 @@ class CompareStaysScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(title, style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -189,7 +218,9 @@ class CompareStaysScreen extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
-                    color: (!highlight1 && value1 != value2) ? AppTheme.primary : AppTheme.textPrimary,
+                    color: (!highlight1 && value1 != value2)
+                        ? AppTheme.primary
+                        : AppTheme.textPrimary,
                   ),
                 ),
               ),

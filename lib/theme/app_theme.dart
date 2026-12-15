@@ -1,52 +1,59 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // Ultra-Modern Trend Palette (Lime Accent + Charcoal Dark)
-  static const Color primary = Color(0xFFBEF264); // Electric Neon Lime Accent
-  static const Color primaryDark = Color(0xFFA3E635); // Deep Lime Accent
-  static const Color primaryLight = Color(0xFFECFCCB); // Soft Lime Tint
-  static const Color secondary = Color(0xFF0F172A); // Deep Charcoal Slate / Dark Dock
-  static const Color darkCard = Color(0xFF1E293B); // Dark Card Container
-  static const Color accent = Color(0xFFF59E0B); // Golden Amber for Ratings & Badges
-  static const Color background = Color(0xFFFAFAFA); // Soft Light Background
-  static const Color surface = Colors.white; // Pure White Card Surface
-  static const Color textPrimary = Color(0xFF0F172A); // High Contrast Slate
-  static const Color textSecondary = Color(0xFF64748B); // Soft Slate Muted Text
-  static const Color border = Color(0xFFE2E8F0); // Light Neutral Border
-  static const Color error = Color(0xFFEF4444); // Modern Red
-  static const Color success = Color(0xFF10B981); // Emerald Green
+  static const Color primary = Color(0xFF4338FF);
+  static const Color primaryDark = Color(0xFF312E81);
+  static const Color primaryLight = Color(0xFFEEF2FF);
+  static const Color lime = Color(0xFFC8F32B);
+  static const Color limeDark = Color(0xFF8BAB12);
+  static const Color secondary = Color(0xFF0F172A);
+  static const Color darkCard = Color(0xFF1E293B);
+  static const Color accent = Color(0xFFF59E0B);
+  static const Color background = Color(0xFFF5F7FB);
+  static const Color surface = Colors.white;
+  static const Color textPrimary = Color(0xFF0F172A);
+  static const Color textSecondary = Color(0xFF64748B);
+  static const Color border = Color(0xFFE2E8F0);
+  static const Color error = Color(0xFFEF4444);
+  static const Color success = Color(0xFF10B981);
 
   static List<BoxShadow> get floatingShadow => [
-        BoxShadow(
-          color: const Color(0xFF0F172A).withOpacity(0.12),
-          blurRadius: 24,
-          offset: const Offset(0, 8),
-        ),
-      ];
+    BoxShadow(
+      color: const Color(0xFF0F172A).withValues(alpha: 0.12),
+      blurRadius: 24,
+      offset: const Offset(0, 8),
+    ),
+  ];
 
   static List<BoxShadow> get cardShadow => [
-        BoxShadow(
-          color: const Color(0xFF0F172A).withOpacity(0.04),
-          blurRadius: 16,
-          offset: const Offset(0, 4),
-        ),
-      ];
+    BoxShadow(
+      color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+      blurRadius: 16,
+      offset: const Offset(0, 4),
+    ),
+  ];
 
   static ThemeData get lightTheme {
+    final textTheme = ThemeData.light().textTheme.apply(
+      fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
+    );
+
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: background,
       primaryColor: primary,
       colorScheme: const ColorScheme.light(
         primary: primary,
-        secondary: secondary,
+        secondary: lime,
         surface: surface,
         error: error,
-        onPrimary: textPrimary,
-        onSecondary: Colors.white,
+        onPrimary: Colors.white,
+        onSecondary: textPrimary,
         onSurface: textPrimary,
       ),
-      fontFamily: 'Roboto',
+      textTheme: textTheme,
+      fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
       appBarTheme: const AppBarTheme(
         backgroundColor: background,
         elevation: 0,
@@ -75,8 +82,16 @@ class AppTheme {
         selectedColor: primary,
         secondarySelectedColor: primaryDark,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary),
-        secondaryLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary),
+        labelStyle: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: textPrimary,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: textPrimary,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(30),
           side: const BorderSide(color: border, width: 1),
@@ -85,7 +100,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(30),
           borderSide: const BorderSide(color: border, width: 1),
@@ -102,14 +120,18 @@ class AppTheme {
           borderRadius: BorderRadius.circular(30),
           borderSide: const BorderSide(color: error, width: 1),
         ),
-        hintStyle: const TextStyle(color: textSecondary, fontSize: 14, fontWeight: FontWeight.w400),
+        hintStyle: const TextStyle(
+          color: textSecondary,
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+        ),
         prefixIconColor: textSecondary,
         suffixIconColor: textSecondary,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
-          foregroundColor: textPrimary,
+          foregroundColor: Colors.white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
           shape: RoundedRectangleBorder(
@@ -124,7 +146,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: textPrimary,
+          foregroundColor: primary,
           side: const BorderSide(color: secondary, width: 1.5),
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
           shape: RoundedRectangleBorder(

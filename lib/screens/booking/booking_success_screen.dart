@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../models/booking_model.dart';
 import '../main_layout.dart';
@@ -18,11 +19,19 @@ class BookingSuccessScreen extends StatelessWidget {
           child: Column(
             children: [
               const SizedBox(height: 20),
-              const Icon(Icons.check_circle_rounded, size: 72, color: Colors.white),
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 72,
+                color: Colors.white,
+              ),
               const SizedBox(height: 12),
               const Text(
                 'Booking Confirmed! 🎉',
-                style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -33,7 +42,9 @@ class BookingSuccessScreen extends StatelessWidget {
 
               // QR Code Ticket Card
               Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
                   child: Column(
@@ -42,13 +53,19 @@ class BookingSuccessScreen extends StatelessWidget {
                       Text(
                         booking.stay.name,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         booking.stay.address,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                        style: const TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                        ),
                       ),
                       const Divider(height: 24),
 
@@ -62,11 +79,19 @@ class BookingSuccessScreen extends StatelessWidget {
                         ),
                         child: Column(
                           children: [
-                            const Icon(Icons.qr_code_2_rounded, size: 140, color: AppTheme.secondary),
+                            const Icon(
+                              Icons.qr_code_2_rounded,
+                              size: 140,
+                              color: AppTheme.secondary,
+                            ),
                             const SizedBox(height: 8),
                             Text(
                               booking.qrCodeData,
-                              style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppTheme.textSecondary,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
@@ -77,12 +102,22 @@ class BookingSuccessScreen extends StatelessWidget {
                       _buildTicketRow('Guest Name', booking.guestName),
                       _buildTicketRow('CNIC Number', booking.cnicNumber),
                       _buildTicketRow('Room Selected', booking.room.name),
-                      _buildTicketRow('Check-in', '${booking.checkIn.day}/${booking.checkIn.month}/${booking.checkIn.year}'),
-                      _buildTicketRow('Check-out', '${booking.checkOut.day}/${booking.checkOut.month}/${booking.checkOut.year}'),
+                      _buildTicketRow(
+                        'Check-in',
+                        '${booking.checkIn.day}/${booking.checkIn.month}/${booking.checkIn.year}',
+                      ),
+                      _buildTicketRow(
+                        'Check-out',
+                        '${booking.checkOut.day}/${booking.checkOut.month}/${booking.checkOut.year}',
+                      ),
                       _buildTicketRow('Nights', '${booking.nights} Nights'),
                       _buildTicketRow('Payment Method', booking.paymentMethod),
                       const Divider(height: 20),
-                      _buildTicketRow('Total Paid', 'PKR ${booking.totalAmount.toInt()}', isBold: true),
+                      _buildTicketRow(
+                        'Total Paid',
+                        'PKR ${booking.totalAmount.toInt()}',
+                        isBold: true,
+                      ),
                     ],
                   ),
                 ),
@@ -101,7 +136,9 @@ class BookingSuccessScreen extends StatelessWidget {
                       ),
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Ticket saved to device photos!')),
+                          const SnackBar(
+                            content: Text('Ticket saved to device photos!'),
+                          ),
                         );
                       },
                       icon: const Icon(Icons.download_rounded),
@@ -118,7 +155,9 @@ class BookingSuccessScreen extends StatelessWidget {
                       ),
                       onPressed: () {
                         Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(builder: (_) => const MainLayout(initialTab: 2)),
+                          MaterialPageRoute(
+                            builder: (_) => const MainLayout(initialTab: 2),
+                          ),
                           (route) => false,
                         );
                       },
@@ -140,7 +179,10 @@ class BookingSuccessScreen extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
+          Text(
+            title,
+            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+          ),
           Text(
             value,
             style: TextStyle(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../models/stay_model.dart';
 import '../../services/database_service.dart';
@@ -27,22 +28,40 @@ class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
 
       final newStay = StayModel(
         id: 's_${DateTime.now().millisecondsSinceEpoch}',
-        name: _nameController.text.trim().isEmpty ? 'Al-Madina Student Hostel' : _nameController.text.trim(),
+        name: _nameController.text.trim().isEmpty
+            ? 'Al-Madina Student Hostel'
+            : _nameController.text.trim(),
         type: _propertyType,
         area: 'G-11',
         city: 'Islamabad',
-        address: _addressController.text.trim().isEmpty ? 'Street 5, Sector G-11/2, Islamabad' : _addressController.text.trim(),
+        address: _addressController.text.trim().isEmpty
+            ? 'Street 5, Sector G-11/2, Islamabad'
+            : _addressController.text.trim(),
         rating: 5.0,
         reviewCount: 1,
         safetyScore: 98,
         foodRating: 4.8,
         startingPricePerNight: double.tryParse(_priceController.text) ?? 3000,
-        photos: ['https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800'],
+        photos: [
+          'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800',
+        ],
         description: 'Newly listed student hostel in Islamabad.',
-        nearbyCampuses: [CampusDistance(campusName: 'NUST / FAST', distanceKm: '2.0 km', travelTimeMins: 6)],
-        amenities: ['Wi-Fi', '3 Daily Meals', 'Security Guard', 'Generator Backup'],
+        nearbyCampuses: [
+          CampusDistance(
+            campusName: 'NUST / FAST',
+            distanceKm: '2.0 km',
+            travelTimeMins: 6,
+          ),
+        ],
+        amenities: [
+          'Wi-Fi',
+          '3 Daily Meals',
+          'Security Guard',
+          'Generator Backup',
+        ],
         houseRules: ['Quiet hours after 10 PM', 'CNIC required'],
-        cancellationPolicy: 'Flexible — Free cancellation up to 48h before check-in',
+        cancellationPolicy:
+            'Flexible — Free cancellation up to 48h before check-in',
         rooms: [
           RoomOption(
             id: 'r_new',
@@ -64,7 +83,9 @@ class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Listing submitted & active! BookMe team will review within 24 hours.'),
+          content: Text(
+            'Listing submitted & active! BookMe team will review within 24 hours.',
+          ),
           backgroundColor: AppTheme.success,
         ),
       );
@@ -90,14 +111,25 @@ class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Step ${_currentStep + 1} of 4', style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary)),
+                  Text(
+                    'Step ${_currentStep + 1} of 4',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primary,
+                    ),
+                  ),
                   Text(
                     _currentStep == 0
                         ? 'Property Type'
                         : (_currentStep == 1
-                            ? 'Name & Address'
-                            : (_currentStep == 2 ? 'Rooms & Price' : 'Review & Submit')),
-                    style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                              ? 'Name & Address'
+                              : (_currentStep == 2
+                                    ? 'Rooms & Price'
+                                    : 'Review & Submit')),
+                    style: const TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                    ),
                   ),
                 ],
               ),
@@ -110,32 +142,75 @@ class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (_currentStep == 0) ...[
-                      const Text('What type of place are you listing?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      const Text(
+                        'What type of place are you listing?',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 16),
-                      _buildTypeCard('Hostel', 'Ideal for student dorms & shared rooms', Icons.bed_rounded),
-                      _buildTypeCard('Guest House', 'Private rooms & executive family suites', Icons.house_rounded),
-                      _buildTypeCard('Hotel', 'Commercial hotel rooms & services', Icons.hotel_rounded),
+                      _buildTypeCard(
+                        'Hostel',
+                        'Ideal for student dorms & shared rooms',
+                        Icons.bed_rounded,
+                      ),
+                      _buildTypeCard(
+                        'Guest House',
+                        'Private rooms & executive family suites',
+                        Icons.house_rounded,
+                      ),
+                      _buildTypeCard(
+                        'Hotel',
+                        'Commercial hotel rooms & services',
+                        Icons.hotel_rounded,
+                      ),
                     ] else if (_currentStep == 1) ...[
-                      const Text('Property Details', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      const Text(
+                        'Property Details',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 16),
-                      const Text('Property Name', style: TextStyle(fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Property Name',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _nameController,
-                        decoration: const InputDecoration(hintText: 'e.g. Al-Madina Student Hostel'),
+                        decoration: const InputDecoration(
+                          hintText: 'e.g. Al-Madina Student Hostel',
+                        ),
                       ),
                       const SizedBox(height: 16),
-                      const Text('Full Address (Islamabad / Rawalpindi)', style: TextStyle(fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Full Address (Islamabad / Rawalpindi)',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _addressController,
                         maxLines: 2,
-                        decoration: const InputDecoration(hintText: 'Street 5, Sector G-11/2, Islamabad'),
+                        decoration: const InputDecoration(
+                          hintText: 'Street 5, Sector G-11/2, Islamabad',
+                        ),
                       ),
                     ] else if (_currentStep == 2) ...[
-                      const Text('Rooms & Nightly Pricing', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      const Text(
+                        'Rooms & Nightly Pricing',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 16),
-                      const Text('Starting Price per Bed / Night (PKR)', style: TextStyle(fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Starting Price per Bed / Night (PKR)',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _priceController,
@@ -146,21 +221,38 @@ class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      const Text('Select Included Amenities', style: TextStyle(fontWeight: FontWeight.w600)),
+                      const Text(
+                        'Select Included Amenities',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        children: ['Wi-Fi', '3 Daily Meals', 'Study Desk', 'AC', 'Security Guard', 'Generator Backup'].map((item) {
-                          return FilterChip(
-                            label: Text(item),
-                            selected: true,
-                            onSelected: (_) {},
-                          );
-                        }).toList(),
+                        children:
+                            [
+                              'Wi-Fi',
+                              '3 Daily Meals',
+                              'Study Desk',
+                              'AC',
+                              'Security Guard',
+                              'Generator Backup',
+                            ].map((item) {
+                              return FilterChip(
+                                label: Text(item),
+                                selected: true,
+                                onSelected: (_) {},
+                              );
+                            }).toList(),
                       ),
                     ] else if (_currentStep == 3) ...[
-                      const Text('Review Your Listing', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      const Text(
+                        'Review Your Listing',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       Card(
                         child: Padding(
@@ -168,12 +260,38 @@ class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(_nameController.text.isEmpty ? 'Al-Madina Student Hostel' : _nameController.text, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                              Text(
+                                _nameController.text.isEmpty
+                                    ? 'Al-Madina Student Hostel'
+                                    : _nameController.text,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
                               const SizedBox(height: 4),
-                              Text(_addressController.text.isEmpty ? 'Sector G-11/2, Islamabad' : _addressController.text, style: const TextStyle(color: AppTheme.textSecondary)),
+                              Text(
+                                _addressController.text.isEmpty
+                                    ? 'Sector G-11/2, Islamabad'
+                                    : _addressController.text,
+                                style: const TextStyle(
+                                  color: AppTheme.textSecondary,
+                                ),
+                              ),
                               const Divider(height: 20),
-                              Text('Property Type: $_propertyType', style: const TextStyle(fontWeight: FontWeight.w600)),
-                              Text('Starting Rate: PKR ${_priceController.text} / night', style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold)),
+                              Text(
+                                'Property Type: $_propertyType',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                'Starting Rate: PKR ${_priceController.text} / night',
+                                style: const TextStyle(
+                                  color: AppTheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -181,7 +299,10 @@ class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
                       const SizedBox(height: 16),
                       const Text(
                         'Note: New listings undergo a short admin verification check before going live to ensure guest safety.',
-                        style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ],
@@ -208,7 +329,9 @@ class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
                       onPressed: _isSubmitting ? null : _nextStep,
                       child: _isSubmitting
                           ? const CircularProgressIndicator(color: Colors.white)
-                          : Text(_currentStep == 3 ? 'Submit Listing' : 'Continue'),
+                          : Text(
+                              _currentStep == 3 ? 'Submit Listing' : 'Continue',
+                            ),
                     ),
                   ),
                 ],
@@ -222,26 +345,43 @@ class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
 
   Widget _buildTypeCard(String title, String subtitle, IconData icon) {
     final isSelected = _propertyType == title;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Card(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: isSelected ? AppTheme.primary : AppTheme.border,
-            width: isSelected ? 2 : 1,
+    return RadioGroup<String>(
+      groupValue: _propertyType,
+      onChanged: (value) {
+        if (value != null) setState(() => _propertyType = value);
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: isSelected ? AppTheme.primary : AppTheme.border,
+              width: isSelected ? 2 : 1,
+            ),
           ),
-        ),
-        child: ListTile(
-          onTap: () => setState(() => _propertyType = title),
-          leading: Icon(icon, color: isSelected ? AppTheme.primary : AppTheme.textSecondary, size: 28),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text(subtitle, style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
-          trailing: Radio<String>(
-            value: title,
-            groupValue: _propertyType,
-            activeColor: AppTheme.primary,
-            onChanged: (val) => setState(() => _propertyType = val!),
+          child: ListTile(
+            onTap: () => setState(() => _propertyType = title),
+            leading: Icon(
+              icon,
+              color: isSelected ? AppTheme.primary : AppTheme.textSecondary,
+              size: 28,
+            ),
+            title: Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text(
+              subtitle,
+              style: const TextStyle(
+                color: AppTheme.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+            trailing: Radio<String>(
+              value: title,
+              fillColor: WidgetStatePropertyAll(AppTheme.primary),
+            ),
           ),
         ),
       ),

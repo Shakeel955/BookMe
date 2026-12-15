@@ -50,3 +50,4 @@ app.*.map.json
 
 # Local backup - do not upload
 BookMe_backup/
+.vercel

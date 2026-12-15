@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 import '../../models/stay_model.dart';
 import '../../services/database_service.dart';
@@ -17,21 +18,39 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _searchController = TextEditingController();
-  String _selectedCity = 'Islamabad';
+  final String _selectedCity = 'Islamabad';
   String _selectedCategory = 'All';
 
   final List<Map<String, String>> _cities = [
-    {'name': 'Islamabad', 'img': 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=300'},
-    {'name': 'Rawalpindi', 'img': 'https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=300'},
-    {'name': 'Lahore', 'img': 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=300'},
-    {'name': 'Peshawar', 'img': 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=300'},
+    {
+      'name': 'Islamabad',
+      'img':
+          'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=300',
+    },
+    {
+      'name': 'Rawalpindi',
+      'img':
+          'https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=300',
+    },
+    {
+      'name': 'Lahore',
+      'img':
+          'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=300',
+    },
+    {
+      'name': 'Peshawar',
+      'img':
+          'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=300',
+    },
   ];
 
   void _triggerSearch() {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => SearchResultsScreen(
-          searchQuery: _searchController.text.isEmpty ? _selectedCity : _searchController.text,
+          searchQuery: _searchController.text.isEmpty
+              ? _selectedCity
+              : _searchController.text,
           selectedCategory: _selectedCategory,
         ),
       ),
@@ -58,14 +77,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     const CircleAvatar(
                       radius: 20,
-                      backgroundImage: NetworkImage('https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400'),
+                      backgroundImage: NetworkImage(
+                        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: const [
-                        Text('Good Morning 👋', style: TextStyle(color: AppTheme.textSecondary, fontSize: 11)),
-                        Text('Ali Raza', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
+                        Text(
+                          'Good Morning 👋',
+                          style: TextStyle(
+                            color: AppTheme.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                        Text(
+                          'Ali Raza',
+                          style: TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
                       ],
                     ),
                     const Spacer(),
@@ -77,11 +111,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           shape: BoxShape.circle,
                           border: Border.all(color: AppTheme.border),
                         ),
-                        child: const Icon(Icons.notifications_none_rounded, color: AppTheme.textPrimary, size: 20),
+                        child: const Icon(
+                          Icons.notifications_none_rounded,
+                          color: AppTheme.textPrimary,
+                          size: 20,
+                        ),
                       ),
                       onPressed: () {
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const NotificationsScreen(),
+                          ),
                         );
                       },
                     ),
@@ -91,19 +131,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // Title Section with Highlight Badge
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppTheme.primary,
+                        color: AppTheme.lime,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: const Text(
                         'Unlock Your',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textPrimary,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -112,11 +162,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           TextSpan(
                             text: 'Perfect Stay ',
-                            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppTheme.textPrimary, letterSpacing: -0.5),
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w900,
+                              color: AppTheme.textPrimary,
+                              letterSpacing: -0.5,
+                            ),
                           ),
                           TextSpan(
                             text: 'Today!',
-                            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppTheme.secondary, letterSpacing: -0.5),
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w900,
+                              color: AppTheme.secondary,
+                              letterSpacing: -0.5,
+                            ),
                           ),
                         ],
                       ),
@@ -135,7 +195,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   onSubmitted: (_) => _triggerSearch(),
                   decoration: InputDecoration(
                     hintText: 'Search city, hostel, university...',
-                    prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.textPrimary),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AppTheme.textPrimary,
+                    ),
                     suffixIcon: IconButton(
                       icon: Container(
                         padding: const EdgeInsets.all(6),
@@ -143,7 +206,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: AppTheme.secondary,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.tune_rounded, color: Colors.white, size: 16),
+                        child: const Icon(
+                          Icons.tune_rounded,
+                          color: Colors.white,
+                          size: 16,
+                        ),
                       ),
                       onPressed: _triggerSearch,
                     ),
@@ -159,33 +226,63 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: ['All', 'Hostel', 'Hotel', 'Guest House', 'Villa', 'Apartment'].map((cat) {
-                      final isSelected = _selectedCategory == cat;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: GestureDetector(
-                          onTap: () => setState(() => _selectedCategory = cat),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: isSelected ? AppTheme.primary : Colors.white,
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(color: isSelected ? AppTheme.primary : AppTheme.border),
-                              boxShadow: isSelected ? [BoxShadow(color: AppTheme.primary.withOpacity(0.4), blurRadius: 10, offset: const Offset(0, 4))] : [],
-                            ),
-                            child: Text(
-                              cat,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                color: AppTheme.textPrimary,
+                    children:
+                        [
+                          'All',
+                          'Hostel',
+                          'Hotel',
+                          'Guest House',
+                          'Villa',
+                          'Apartment',
+                        ].map((cat) {
+                          final isSelected = _selectedCategory == cat;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: GestureDetector(
+                              onTap: () =>
+                                  setState(() => _selectedCategory = cat),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppTheme.lime
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(30),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppTheme.lime
+                                        : AppTheme.border,
+                                  ),
+                                  boxShadow: isSelected
+                                      ? [
+                                          BoxShadow(
+                                            color: AppTheme.lime.withValues(
+                                              alpha: 0.4,
+                                            ),
+                                            blurRadius: 10,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ]
+                                      : [],
+                                ),
+                                child: Text(
+                                  cat,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                          );
+                        }).toList(),
                   ),
                 ),
               ),
@@ -218,8 +315,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: const [
-                    Text('Explore City', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-                    Text('See All', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+                    Text(
+                      'Explore City',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      'See All',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -252,7 +363,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               backgroundImage: NetworkImage(city['img']!),
                             ),
                             const SizedBox(width: 10),
-                            Text(city['name']!, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.textPrimary)),
+                            Text(
+                              city['name']!,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -280,35 +398,64 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: AppTheme.primary,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.compare_arrows_rounded, color: AppTheme.textPrimary, size: 24),
+                        child: const Icon(
+                          Icons.compare_arrows_rounded,
+                          color: AppTheme.textPrimary,
+                          size: 24,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: const [
-                            Text('Compare Side-by-Side', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                            Text(
+                              'Compare Side-by-Side',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
                             SizedBox(height: 4),
-                            Text('Compare distances, safety scores & prices.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                            Text(
+                              'Compare distances, safety scores & prices.',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
+                          backgroundColor: AppTheme.lime,
                           foregroundColor: AppTheme.textPrimary,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                         ),
                         onPressed: () {
                           if (stays.length >= 2) {
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) => CompareStaysScreen(stay1: stays[0], stay2: stays[1]),
+                                builder: (_) => CompareStaysScreen(
+                                  stay1: stays[0],
+                                  stay2: stays[1],
+                                ),
                               ),
                             );
                           }
                         },
-                        child: const Text('Compare', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                        child: const Text(
+                          'Compare',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -327,9 +474,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return GestureDetector(
       onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => StayDetailScreen(stay: stay)),
-        );
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => StayDetailScreen(stay: stay)));
       },
       child: Container(
         decoration: BoxDecoration(
@@ -354,8 +501,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   gradient: LinearGradient(
                     colors: [
                       Colors.transparent,
-                      Colors.black.withOpacity(0.3),
-                      Colors.black.withOpacity(0.85),
+                      Colors.black.withValues(alpha: 0.3),
+                      Colors.black.withValues(alpha: 0.85),
                     ],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
@@ -372,11 +519,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.85),
+                      color: Colors.white.withValues(alpha: 0.85),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      isSaved ? Icons.favorite_rounded : Icons.favorite_outline_rounded,
+                      isSaved
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_outline_rounded,
                       color: isSaved ? Colors.red : AppTheme.secondary,
                       size: 20,
                     ),
@@ -394,19 +543,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     // Location Pill
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.6),
+                        color: Colors.black.withValues(alpha: 0.6),
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.location_on_rounded, color: Colors.white, size: 12),
+                          const Icon(
+                            Icons.location_on_rounded,
+                            color: Colors.white,
+                            size: 12,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             '${stay.area}, ${stay.city}',
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -418,7 +578,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       stay.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
                     ),
 
                     const SizedBox(height: 8),
@@ -433,14 +598,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         _buildBadge('👥 4 Guests'),
                         const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
-                            color: AppTheme.primary,
+                            color: AppTheme.lime,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(
                             'PKR ${stay.startingPricePerNight.toInt()} /night',
-                            style: const TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 12),
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ],
@@ -459,12 +631,16 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.2),
+        color: Colors.white.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

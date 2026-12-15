@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -9,7 +10,9 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _emailController = TextEditingController(text: 'ali.raza@student.nust.edu.pk');
+  final _emailController = TextEditingController(
+    text: 'ali.raza@student.nust.edu.pk',
+  );
   int _step = 1; // 1: Email, 2: Code, 3: New Password, 4: Success
   final _newPasswordController = TextEditingController();
 
@@ -33,7 +36,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               if (_step == 1) ...[
                 const Text(
                   'Forgot Password? 🔒',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -41,7 +48,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
                 ),
                 const SizedBox(height: 28),
-                const Text('Email Address', style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text(
+                  'Email Address',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _emailController,
@@ -63,12 +73,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ] else if (_step == 2) ...[
                 const Text(
                   'Enter Reset Code 🔑',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'We sent a 4-digit code to ${_emailController.text}',
-                  style: const TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 28),
                 Row(
@@ -81,8 +98,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       child: TextField(
                         controller: TextEditingController(text: '${i + 2}'),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                        decoration: const InputDecoration(contentPadding: EdgeInsets.zero),
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        decoration: const InputDecoration(
+                          contentPadding: EdgeInsets.zero,
+                        ),
                       ),
                     ),
                   ),
@@ -99,7 +121,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ] else if (_step == 3) ...[
                 const Text(
                   'Set New Password 🔐',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -107,7 +133,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
                 ),
                 const SizedBox(height: 28),
-                const Text('New Password', style: TextStyle(fontWeight: FontWeight.w600)),
+                const Text(
+                  'New Password',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _newPasswordController,
@@ -131,17 +160,28 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   child: Column(
                     children: [
                       SizedBox(height: 40),
-                      Icon(Icons.check_circle_rounded, size: 80, color: AppTheme.primary),
+                      Icon(
+                        Icons.check_circle_rounded,
+                        size: 80,
+                        color: AppTheme.primary,
+                      ),
                       SizedBox(height: 24),
                       Text(
                         'Password Updated!',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textPrimary,
+                        ),
                       ),
                       SizedBox(height: 12),
                       Text(
                         'Your password has been changed successfully. You can now log in with your new password.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 14,
+                        ),
                       ),
                     ],
                   ),

@@ -1,88 +1,34 @@
-# BookMe Audit and Delivery Plan
+# BookMe audit and delivery plan
 
-## Audit result
+| Prior behavior | Current behavior |
+| --- | --- |
+| Sample accounts, a fixed phone code and simulated password reset | Firebase email/password registration and sign-in, persistent sessions, real reset links and email verification. |
+| Hard-coded admin and host assumptions | Separate Admin sign in and dashboard for provisioned, verified Firebase accounts. Property hosts submit listings for admin review. |
+| Static Home cards, saved stays and profile | Home lists published properties. Search, price and category filters use those records. Bookmarks and profile updates persist per account. |
+| Checkout displayed payment success without checking inventory or charging | Server transactions hold each night, enforce the room capacity and calculate the price. Checkout reserves the room and records payment due at the property. |
+| Trips displayed examples and actions showed messages | Trips show saved reservations. Customers can change or cancel eligible reservations. The property can check in guests, record an actual payment received and complete the stay. |
+| Profiles claimed instant student verification | Staff review institutional details. The approved status controls the server-side student rate. |
+| Static reviews and notifications | Completed stays can receive one review per reservation. In-app notifications record booking, listing and verification events. |
+| Client writes could update privileged fields | Rules protect profiles, bookings and listings. Privileged changes run through authenticated Firebase functions. |
 
-The repository is a Flutter prototype, not a production implementation of the
-140-screen SRS.
+## Live launch plan
 
-### What currently exists
+1. **Connect the live backend.** Create and register the Firebase project,
+   enable the live sign-in provider, deploy Firestore rules and Cloud Functions,
+   and provision named staff accounts. Maintain separate Firebase projects for
+   testing and live customer data.
+2. **Prepare inventory.** Submit actual properties, verify their owner and room
+   capacity, then publish them in the admin dashboard. Use policy and contact
+   information agreed with each property. Photo links need to be publicly
+   accessible over HTTPS.
+3. **Validate release behavior.** Run the emulator integration checks, then test
+   signup, password reset, property booking, a full stay, payment received,
+   cancellation and staff access on the configured live Android and web builds.
+   Use the organization's release signing key for public APK distribution.
+4. **Add online payments if required.** Choose a merchant provider, use its
+   hosted or SDK checkout, and reconcile payment status and refunds using
+   verified provider webhooks before showing online payment options.
 
-- Flutter guest flow with splash, onboarding, login/sign-up, discovery, stay
-  details, booking, payment UI, trips, saved stays, profile, student
-  verification, host dashboard, and a listing wizard.
-- Local `shared_preferences` persistence and in-memory sample data.
-- A simulated REST service that points to a hard-coded Supabase REST URL.
-- A placeholder `firebase_options.dart` with clearly non-real Firebase values.
-- A Vercel configuration that rewrites to `build/web`, but does not configure a
-  valid static output directory or SPA fallback.
-
-### Critical findings
-
-1. Firebase is not actually initialized or used. The project has no Firebase
-   packages and the Firebase configuration is placeholder data.
-2. Authentication is simulated. Login/sign-up always succeed, the OTP accepts
-   any four-digit value, and a fake token is created locally.
-3. The REST API key is embedded in source and the API calls are not tied to the
-   UI's success/failure behavior.
-4. Database operations silently fall back to dummy data and ignore API failures.
-5. Payment and booking are demo flows. No real payment gateway, idempotency,
-   inventory locking, refund, or booking-status transaction exists.
-6. The current theme uses lime as the primary color and Roboto, while the SRS
-   design system specifies indigo, lime highlights, and Plus Jakarta Sans.
-7. The PWA metadata and app icons are still Flutter defaults.
-8. Booking nights are not capped at 14, and payment/card inputs contain demo
-   values.
-9. The SRS's admin mobile/web tools, real host approval, notifications,
-   real-time support, map, camera, QR, and production security are not
-   implemented.
-10. `flutter analyze` currently reports 29 deprecation/style diagnostics, and
-    the existing widget test is only a smoke test.
-
-## Delivery approach
-
-The repository will be delivered in phases. This pass will make the current
-prototype production-safe for a public web deployment, while clearly separating
-real Firebase configuration from demo fallback behavior.
-
-### Phase 1: production-safe foundation
-
-- Replace placeholder Firebase configuration with build-time configuration.
-- Add Firebase Core/Auth/Firestore/Storage dependencies.
-- Initialize Firebase only when valid configuration is supplied.
-- Keep an explicit demo mode when Firebase configuration is absent.
-- Remove hard-coded Supabase credentials and simulated success behavior.
-- Make auth, database, and booking failures visible to the UI.
-- Add a central, testable pricing calculator and enforce the 1-14 night rule.
-- Add the SRS design tokens: indigo primary, lime highlight, Plus Jakarta Sans,
-  modern cards, and accessible controls.
-- Replace Flutter-default PWA metadata and generate BookMe app icons.
-- Correct Vercel static output and SPA routing.
-
-### Phase 2: real guest MVP
-
-- Persist onboarding and session state.
-- Use Firebase Auth for email/password and password reset.
-- Store listings, rooms, availability, saved stays, bookings, reviews, and
-  notifications in Firestore.
-- Implement secure Firebase rules and required indexes.
-- Add real search, filters, sorting, map, saved stays, and offline states.
-- Add real payment-provider test mode and idempotent booking transactions.
-
-### Phase 3: host and admin
-
-- Implement host identity verification and payout profile.
-- Implement the listing approval workflow and host operations.
-- Implement admin web/mobile roles, approvals, users, payouts, reports,
-  support, audit logs, and settings.
-
-### Phase 4: launch hardening
-
-- Complete payment provider, SMS, email, push, maps, QR, camera, analytics,
-  crash reporting, legal text, privacy controls, backup/restore, load testing,
-  accessibility checks, and store submission.
-
-## Release gate
-
-The current deployment will be a modern, public demo only until real Firebase
-configuration and payment credentials are supplied. It must not be presented
-as a live booking system.
+Production configuration, live inventory, live email delivery, public
+distribution and a payment merchant account are external launch dependencies.
+SMS verification and push notifications require separate service setup.

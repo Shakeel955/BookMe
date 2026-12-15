@@ -40,7 +40,7 @@ class _MainLayoutState extends State<MainLayout> {
     }
 
     final List<Widget> screens = [
-      HomeScreen(onSwitchToHostMode: () => _toggleHostMode(true)),
+      const HomeScreen(),
       const SavedStaysScreen(),
       const TripsScreen(),
       ProfileScreen(onToggleHostMode: _toggleHostMode),
@@ -88,21 +88,17 @@ class _MainLayoutState extends State<MainLayout> {
 
   Widget _buildNavItem(int index, IconData activeIcon, IconData inactiveIcon) {
     final isSelected = _currentIndex == index;
-    return GestureDetector(
-      onTap: () => setState(() => _currentIndex = index),
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.lime : Colors.transparent,
-          shape: BoxShape.circle,
+    final label = const ['Home', 'Saved stays', 'My trips', 'Profile'][index];
+    return Semantics(
+      selected: isSelected,
+      child: IconButton(
+        tooltip: label,
+        onPressed: () => setState(() => _currentIndex = index),
+        style: IconButton.styleFrom(
+          foregroundColor: isSelected ? AppTheme.secondary : Colors.white60,
+          backgroundColor: isSelected ? AppTheme.lime : Colors.transparent,
         ),
-        child: Icon(
-          isSelected ? activeIcon : inactiveIcon,
-          color: isSelected ? AppTheme.secondary : Colors.white60,
-          size: 24,
-        ),
+        icon: Icon(isSelected ? activeIcon : inactiveIcon),
       ),
     );
   }

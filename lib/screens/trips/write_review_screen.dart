@@ -1,175 +1,85 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../models/booking_model.dart';
+import '../../services/database_service.dart';
+import '../../widgets/data_panel.dart';
 
 class WriteReviewScreen extends StatefulWidget {
-  final BookingModel booking;
-
-  const WriteReviewScreen({super.key, required this.booking});
+  final String bookingCode;
+  const WriteReviewScreen({super.key, required this.bookingCode});
 
   @override
   State<WriteReviewScreen> createState() => _WriteReviewScreenState();
 }
 
 class _WriteReviewScreenState extends State<WriteReviewScreen> {
-  double _overallRating = 5.0;
-  double _cleanlinessRating = 5.0;
-  double _foodRating = 4.5;
-  double _staffRating = 5.0;
+  final _comment = TextEditingController();
+  final _form = GlobalKey<FormState>();
+  int _rating = 0;
+  bool _busy = false;
 
-  final _commentController = TextEditingController();
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
 
-  void _submitReview() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Review submitted! Thank you for helping fellow students.',
-        ),
-        backgroundColor: AppTheme.success,
-      ),
-    );
-    Navigator.of(context).pop();
+  Future<void> _submit() async {
+    if (_busy || _rating == 0 || !_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    try {
+      await DatabaseService().submitReview(
+        widget.bookingCode,
+        _rating,
+        _comment.text.trim(),
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) showOperationError(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(title: const Text('Write a Review')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.booking.stay.name,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                widget.booking.room.name,
-                style: const TextStyle(color: AppTheme.textSecondary),
-              ),
-              const SizedBox(height: 24),
-
-              // Overall Star Rating Slider
-              const Text(
-                'Overall Rating',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  5,
-                  (index) => IconButton(
-                    iconSize: 36,
+      appBar: AppBar(title: const Text('Review your stay')),
+      body: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Wrap(
+              children: [
+                for (var stars = 1; stars <= 5; stars++)
+                  IconButton(
+                    tooltip: '$stars stars',
                     icon: Icon(
-                      index < _overallRating
-                          ? Icons.star_rounded
-                          : Icons.star_border_rounded,
-                      color: AppTheme.accent,
+                      stars <= _rating ? Icons.star : Icons.star_border,
                     ),
-                    onPressed: () =>
-                        setState(() => _overallRating = (index + 1).toDouble()),
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() => _rating = stars),
                   ),
-                ),
+              ],
+            ),
+            TextFormField(
+              controller: _comment,
+              enabled: !_busy,
+              maxLength: 1000,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: 'What was your stay like?',
               ),
-
-              const SizedBox(height: 20),
-
-              // Detailed category ratings
-              _buildCategoryRatingSlider(
-                'Cleanliness',
-                _cleanlinessRating,
-                (val) => setState(() => _cleanlinessRating = val),
-              ),
-              _buildCategoryRatingSlider(
-                'Mess & Food Quality',
-                _foodRating,
-                (val) => setState(() => _foodRating = val),
-              ),
-              _buildCategoryRatingSlider(
-                'Staff & Warden Behaviour',
-                _staffRating,
-                (val) => setState(() => _staffRating = val),
-              ),
-
-              const SizedBox(height: 24),
-
-              const Text(
-                'Share your Experience',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _commentController,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: 'Tell students about Wi-Fi speed, food quality, quiet hours, and safety...',
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _submitReview,
-                  child: const Text('Submit Review'),
-                ),
-              ),
-            ],
-          ),
+              validator: (value) =>
+                  value!.trim().isEmpty ? 'Write a short review.' : null,
+            ),
+            FilledButton(
+              onPressed: _busy || _rating == 0 ? null : _submit,
+              child: Text(_busy ? 'Submitting…' : 'Submit review'),
+            ),
+          ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryRatingSlider(
-    String title,
-    double value,
-    ValueChanged<double> onChanged,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-              Text(
-                '⭐ ${value.toStringAsFixed(1)}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.accent,
-                ),
-              ),
-            ],
-          ),
-          Slider(
-            value: value,
-            min: 1.0,
-            max: 5.0,
-            divisions: 8,
-            activeColor: AppTheme.primary,
-            onChanged: onChanged,
-          ),
-        ],
       ),
     );
   }

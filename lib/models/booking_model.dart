@@ -2,6 +2,14 @@ import 'stay_model.dart';
 
 enum BookingStatus { pending, confirmed, checkedIn, completed, cancelled }
 
+String bookingStatusLabel(BookingStatus status) => switch (status) {
+  BookingStatus.pending => 'Pending',
+  BookingStatus.confirmed => 'Confirmed',
+  BookingStatus.checkedIn => 'Checked in',
+  BookingStatus.completed => 'Completed',
+  BookingStatus.cancelled => 'Cancelled',
+};
+
 class SplitShare {
   final String personName;
   final String phone;
@@ -56,6 +64,8 @@ class BookingModel {
   final String qrCodeData;
   final List<SplitShare> splitShares;
   final String userId;
+  final bool reviewSubmitted;
+  final String paymentStatus;
 
   BookingModel({
     required this.bookingCode,
@@ -79,6 +89,8 @@ class BookingModel {
     required this.qrCodeData,
     this.splitShares = const [],
     this.userId = '',
+    this.reviewSubmitted = false,
+    this.paymentStatus = '',
   });
 
   BookingModel copyWith({BookingStatus? status, String? userId}) {
@@ -104,6 +116,8 @@ class BookingModel {
       qrCodeData: qrCodeData,
       splitShares: splitShares,
       userId: userId ?? this.userId,
+      reviewSubmitted: reviewSubmitted,
+      paymentStatus: paymentStatus,
     );
   }
 
@@ -151,6 +165,8 @@ class BookingModel {
               .toList() ??
           const [],
       userId: map['userId']?.toString() ?? '',
+      reviewSubmitted: map['reviewSubmitted'] == true,
+      paymentStatus: map['paymentStatus']?.toString() ?? '',
     );
   }
 
@@ -177,6 +193,8 @@ class BookingModel {
       'qrCodeData': qrCodeData,
       'splitShares': splitShares.map((share) => share.toMap()).toList(),
       'userId': userId,
+      'reviewSubmitted': reviewSubmitted,
+      'paymentStatus': paymentStatus,
     };
   }
 }

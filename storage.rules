@@ -1,27 +1,8 @@
 rules_version = '2';
-
 service firebase.storage {
   match /b/{bucket}/o {
-    function signedIn() {
-      return request.auth != null;
-    }
-
-    function isAdmin() {
-      return signedIn() && request.auth.token.admin == true;
-    }
-
-    match /verification/{userId}/{allPaths=**} {
-      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
-      allow write: if signedIn() && request.auth.uid == userId;
-    }
-
-    match /listing_photos/{stayId}/{allPaths=**} {
-      allow read: if true;
-      allow write: if signedIn();
-    }
-
     match /{allPaths=**} {
-      allow read, write: if isAdmin();
+      allow read, write: if false;
     }
   }
 }

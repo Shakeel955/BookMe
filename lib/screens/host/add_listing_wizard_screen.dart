@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../models/stay_model.dart';
 import '../../services/database_service.dart';
+import '../../widgets/data_panel.dart';
 
 class AddListingWizardScreen extends StatefulWidget {
   const AddListingWizardScreen({super.key});
@@ -11,378 +10,256 @@ class AddListingWizardScreen extends StatefulWidget {
   State<AddListingWizardScreen> createState() => _AddListingWizardScreenState();
 }
 
+class _RoomFields {
+  final name = TextEditingController();
+  final price = TextEditingController();
+  final units = TextEditingController(text: '1');
+  final capacity = TextEditingController(text: '1');
+
+  void dispose() {
+    name.dispose();
+    price.dispose();
+    units.dispose();
+    capacity.dispose();
+  }
+
+  Map<String, Object?> toMap() => {
+    'name': name.text.trim(),
+    'pricePerNight': int.parse(price.text.trim()),
+    'bedsAvailable': int.parse(units.text.trim()),
+    'guestCapacity': int.parse(capacity.text.trim()),
+  };
+}
+
 class _AddListingWizardScreenState extends State<AddListingWizardScreen> {
-  int _currentStep = 0;
-  String _propertyType = 'Hostel';
+  final _db = DatabaseService();
+  final _form = GlobalKey<FormState>();
+  late final _listingId = _db.newListingId();
+  final _name = TextEditingController();
+  final _city = TextEditingController();
+  final _area = TextEditingController();
+  final _address = TextEditingController();
+  final _description = TextEditingController();
+  final _photos = TextEditingController();
+  final _amenities = TextEditingController();
+  final _rules = TextEditingController();
+  final _rooms = [_RoomFields()];
+  String _type = 'Hostel';
+  bool _busy = false;
 
-  final _nameController = TextEditingController();
-  final _addressController = TextEditingController();
-  final _priceController = TextEditingController(text: '3000');
-  bool _isSubmitting = false;
+  @override
+  void dispose() {
+    for (final controller in [
+      _name,
+      _city,
+      _area,
+      _address,
+      _description,
+      _photos,
+      _amenities,
+      _rules,
+    ]) {
+      controller.dispose();
+    }
+    for (final room in _rooms) {
+      room.dispose();
+    }
+    super.dispose();
+  }
 
-  void _nextStep() async {
-    if (_currentStep < 3) {
-      setState(() => _currentStep++);
-    } else {
-      setState(() => _isSubmitting = true);
+  List<String> get _photoLinks => _photos.text
+      .split('\n')
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty)
+      .toList();
 
-      final newStay = StayModel(
-        id: 's_${DateTime.now().millisecondsSinceEpoch}',
-        name: _nameController.text.trim().isEmpty
-            ? 'Al-Madina Student Hostel'
-            : _nameController.text.trim(),
-        type: _propertyType,
-        area: 'G-11',
-        city: 'Islamabad',
-        address: _addressController.text.trim().isEmpty
-            ? 'Street 5, Sector G-11/2, Islamabad'
-            : _addressController.text.trim(),
-        rating: 5.0,
-        reviewCount: 1,
-        safetyScore: 98,
-        foodRating: 4.8,
-        startingPricePerNight: double.tryParse(_priceController.text) ?? 3000,
-        photos: [
-          'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=800',
-        ],
-        description: 'Newly listed student hostel in Islamabad.',
-        nearbyCampuses: [
-          CampusDistance(
-            campusName: 'NUST / FAST',
-            distanceKm: '2.0 km',
-            travelTimeMins: 6,
-          ),
-        ],
-        amenities: [
-          'Wi-Fi',
-          '3 Daily Meals',
-          'Security Guard',
-          'Generator Backup',
-        ],
-        houseRules: ['Quiet hours after 10 PM', 'CNIC required'],
-        cancellationPolicy:
-            'Flexible — Free cancellation up to 48h before check-in',
-        rooms: [
-          RoomOption(
-            id: 'r_new',
-            name: 'Standard Dorm Bed',
-            pricePerNight: double.tryParse(_priceController.text) ?? 3000,
-            bedsAvailable: 4,
-            capacityInfo: 'Single bed in Shared Room',
-            features: ['Attached Bath', 'Study Desk', 'Locker'],
-          ),
-        ],
-        reviews: [],
-        isStudentPick: true,
-      );
-
-      await DatabaseService().addListing(newStay);
-
-      if (!mounted) return;
-      setState(() => _isSubmitting = false);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Listing submitted & active! BookMe team will review within 24 hours.',
-          ),
-          backgroundColor: AppTheme.success,
-        ),
-      );
-      Navigator.of(context).pop();
+  Future<void> _submit() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    try {
+      await _db.perform('submitListing', {
+        'listingId': _listingId,
+        'name': _name.text.trim(),
+        'type': _type,
+        'city': _city.text.trim(),
+        'area': _area.text.trim(),
+        'address': _address.text.trim(),
+        'description': _description.text.trim(),
+        'photos': _photoLinks,
+        'amenities': _amenities.text.trim(),
+        'houseRules': _rules.text.trim(),
+        'rooms': _rooms.map((room) => room.toMap()).toList(),
+      });
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) showOperationError(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
+
+  Widget _field(
+    TextEditingController controller,
+    String label,
+    int max, {
+    bool optional = false,
+    int lines = 1,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: TextFormField(
+      controller: controller,
+      enabled: !_busy,
+      maxLength: max,
+      maxLines: lines,
+      decoration: InputDecoration(labelText: label),
+      validator: (value) =>
+          !optional && value!.trim().isEmpty ? 'Enter $label.' : null,
+    ),
+  );
+
+  Widget _number(TextEditingController controller, String label, int max) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: TextFormField(
+          controller: controller,
+          enabled: !_busy,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: label),
+          validator: (value) {
+            final number = int.tryParse(value!.trim());
+            return number == null || number < 1 || number > max
+                ? 'Enter a whole number from 1 to $max.'
+                : null;
+          },
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(title: const Text('List Your Place')),
-      body: SafeArea(
-        child: Column(
+      appBar: AppBar(title: const Text('Submit a property')),
+      body: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-            LinearProgressIndicator(
-              value: (_currentStep + 1) / 4,
-              backgroundColor: AppTheme.border,
-              color: AppTheme.primary,
+            _field(_name, 'Property name', 100),
+            DropdownButtonFormField<String>(
+              initialValue: _type,
+              decoration: const InputDecoration(labelText: 'Property type'),
+              items: const [
+                DropdownMenuItem(value: 'Hostel', child: Text('Hostel')),
+                DropdownMenuItem(value: 'Hotel', child: Text('Hotel')),
+                DropdownMenuItem(
+                  value: 'Guest House',
+                  child: Text('Guest House'),
+                ),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _type = value!),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Step ${_currentStep + 1} of 4',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primary,
-                    ),
-                  ),
-                  Text(
-                    _currentStep == 0
-                        ? 'Property Type'
-                        : (_currentStep == 1
-                              ? 'Name & Address'
-                              : (_currentStep == 2
-                                    ? 'Rooms & Price'
-                                    : 'Review & Submit')),
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 12),
+            _field(_city, 'City', 100),
+            _field(_area, 'Area', 100),
+            _field(_address, 'Street address', 220),
+            _field(_description, 'Description', 2000, lines: 4),
+            TextFormField(
+              controller: _photos,
+              enabled: !_busy,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Public HTTPS photo links',
+                helperText: 'Enter one link per line.',
               ),
+              validator: (_) {
+                if (_photoLinks.isEmpty || _photoLinks.length > 8) {
+                  return 'Add between 1 and 8 photo links.';
+                }
+                for (final link in _photoLinks) {
+                  final uri = Uri.tryParse(link);
+                  if (link.length > 1000 ||
+                      uri == null ||
+                      uri.scheme != 'https' ||
+                      uri.host.isEmpty ||
+                      uri.userInfo.isNotEmpty) {
+                    return 'Enter valid public HTTPS photo links.';
+                  }
+                }
+                return null;
+              },
             ),
-
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_currentStep == 0) ...[
-                      const Text(
-                        'What type of place are you listing?',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      _buildTypeCard(
-                        'Hostel',
-                        'Ideal for student dorms & shared rooms',
-                        Icons.bed_rounded,
-                      ),
-                      _buildTypeCard(
-                        'Guest House',
-                        'Private rooms & executive family suites',
-                        Icons.house_rounded,
-                      ),
-                      _buildTypeCard(
-                        'Hotel',
-                        'Commercial hotel rooms & services',
-                        Icons.hotel_rounded,
-                      ),
-                    ] else if (_currentStep == 1) ...[
-                      const Text(
-                        'Property Details',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Property Name',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _nameController,
-                        decoration: const InputDecoration(
-                          hintText: 'e.g. Al-Madina Student Hostel',
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Full Address (Islamabad / Rawalpindi)',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _addressController,
-                        maxLines: 2,
-                        decoration: const InputDecoration(
-                          hintText: 'Street 5, Sector G-11/2, Islamabad',
-                        ),
-                      ),
-                    ] else if (_currentStep == 2) ...[
-                      const Text(
-                        'Rooms & Nightly Pricing',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Starting Price per Bed / Night (PKR)',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _priceController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          hintText: '3000',
-                          prefixIcon: Icon(Icons.money_rounded),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'Select Included Amenities',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children:
-                            [
-                              'Wi-Fi',
-                              '3 Daily Meals',
-                              'Study Desk',
-                              'AC',
-                              'Security Guard',
-                              'Generator Backup',
-                            ].map((item) {
-                              return FilterChip(
-                                label: Text(item),
-                                selected: true,
-                                onSelected: (_) {},
-                              );
-                            }).toList(),
-                      ),
-                    ] else if (_currentStep == 3) ...[
-                      const Text(
-                        'Review Your Listing',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _nameController.text.isEmpty
-                                    ? 'Al-Madina Student Hostel'
-                                    : _nameController.text,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _addressController.text.isEmpty
-                                    ? 'Sector G-11/2, Islamabad'
-                                    : _addressController.text,
-                                style: const TextStyle(
-                                  color: AppTheme.textSecondary,
-                                ),
-                              ),
-                              const Divider(height: 20),
-                              Text(
-                                'Property Type: $_propertyType',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                'Starting Rate: PKR ${_priceController.text} / night',
-                                style: const TextStyle(
-                                  color: AppTheme.primary,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
+            const SizedBox(height: 12),
+            _field(
+              _amenities,
+              'Amenities (comma-separated)',
+              500,
+              optional: true,
+            ),
+            _field(
+              _rules,
+              'House rules (one per line)',
+              500,
+              optional: true,
+              lines: 3,
+            ),
+            for (final (index, room) in _rooms.indexed)
+              Card(
+                key: ObjectKey(room),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Room type ${index + 1}',
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                        ),
+                          if (_rooms.length > 1)
+                            IconButton(
+                              tooltip: 'Remove room type',
+                              onPressed: _busy
+                                  ? null
+                                  : () {
+                                      setState(() => _rooms.remove(room));
+                                      WidgetsBinding.instance
+                                          .addPostFrameCallback(
+                                            (_) => room.dispose(),
+                                          );
+                                    },
+                              icon: const Icon(Icons.remove_circle_outline),
+                            ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Note: New listings undergo a short admin verification check before going live to ensure guest safety.',
-                        style: TextStyle(
-                          color: AppTheme.textSecondary,
-                          fontSize: 12,
-                        ),
-                      ),
+                      _field(room.name, 'Room type name', 100),
+                      _number(room.price, 'Nightly price in PKR', 1000000),
+                      _number(room.units, 'Number of bookable units', 500),
+                      _number(room.capacity, 'Guests per unit', 20),
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-
-            Container(
-              padding: const EdgeInsets.all(20),
-              color: Colors.white,
-              child: Row(
-                children: [
-                  if (_currentStep > 0) ...[
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => setState(() => _currentStep--),
-                        child: const Text('Back'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: _isSubmitting ? null : _nextStep,
-                      child: _isSubmitting
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : Text(
-                              _currentStep == 3 ? 'Submit Listing' : 'Continue',
-                            ),
-                    ),
-                  ),
-                ],
+            if (_rooms.length < 10)
+              TextButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() => _rooms.add(_RoomFields())),
+                label: const Text('Add another room type'),
+                icon: const Icon(Icons.add),
               ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'Guests pay at the property. BookMe reviews this listing before it appears in search.',
+              ),
+            ),
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: Text(_busy ? 'Submitting…' : 'Submit for approval'),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTypeCard(String title, String subtitle, IconData icon) {
-    final isSelected = _propertyType == title;
-    return RadioGroup<String>(
-      groupValue: _propertyType,
-      onChanged: (value) {
-        if (value != null) setState(() => _propertyType = value);
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        child: Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(
-              color: isSelected ? AppTheme.primary : AppTheme.border,
-              width: isSelected ? 2 : 1,
-            ),
-          ),
-          child: ListTile(
-            onTap: () => setState(() => _propertyType = title),
-            leading: Icon(
-              icon,
-              color: isSelected ? AppTheme.primary : AppTheme.textSecondary,
-              size: 28,
-            ),
-            title: Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            subtitle: Text(
-              subtitle,
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 12,
-              ),
-            ),
-            trailing: Radio<String>(
-              value: title,
-              fillColor: WidgetStatePropertyAll(AppTheme.primary),
-            ),
-          ),
         ),
       ),
     );

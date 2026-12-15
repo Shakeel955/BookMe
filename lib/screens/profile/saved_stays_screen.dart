@@ -1,134 +1,59 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../data/dummy_data.dart';
-import '../stay_details/stay_detail_screen.dart';
+import '../../services/database_service.dart';
+import '../../widgets/data_panel.dart';
+import '../../widgets/stay_card.dart';
 
-class SavedStaysScreen extends StatelessWidget {
+class SavedStaysScreen extends StatefulWidget {
   const SavedStaysScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final savedStays = DummyData.stays
-        .where((s) => DummyData.savedStayIds.contains(s.id))
-        .toList();
+  State<SavedStaysScreen> createState() => _SavedStaysScreenState();
+}
 
+class _SavedStaysScreenState extends State<SavedStaysScreen> {
+  final _db = DatabaseService();
+  late final _stays = _db.watchStays();
+  late final _savedIds = _db.watchSavedIds();
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(title: const Text('Saved Stays & Favorites')),
-      body: savedStays.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Icon(
-                    Icons.favorite_border_rounded,
-                    size: 64,
-                    color: AppTheme.textSecondary,
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'No Saved Stays Yet',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Tap the heart icon on any stay to save it for later.',
-                    style: TextStyle(color: AppTheme.textSecondary),
-                  ),
-                ],
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: savedStays.length,
+      appBar: AppBar(title: const Text('Saved stays')),
+      body: DataPanel(
+        stream: _savedIds,
+        content: (context, ids) => DataPanel(
+          stream: _stays,
+          content: (context, catalog) {
+            final stays = catalog
+                .where((stay) => ids.contains(stay.id))
+                .toList();
+            if (stays.isEmpty) {
+              return const Center(
+                child: Text('Save a stay from Home to find it here.'),
+              );
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+              itemCount: stays.length,
               itemBuilder: (context, index) {
-                final stay = savedStays[index];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => StayDetailScreen(stay: stay),
-                        ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(12.0),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.network(
-                              stay.photos.first,
-                              width: 90,
-                              height: 90,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  stay.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${stay.area}, ${stay.city}',
-                                  style: const TextStyle(
-                                    color: AppTheme.textSecondary,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      'PKR ${stay.startingPricePerNight.toInt()} / night',
-                                      style: const TextStyle(
-                                        color: AppTheme.primary,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.star_rounded,
-                                          color: AppTheme.accent,
-                                          size: 16,
-                                        ),
-                                        Text(
-                                          ' ${stay.rating}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                final stay = stays[index];
+                return StayCard(
+                  stay: stay,
+                  saved: true,
+                  onSave: () async {
+                    try {
+                      await _db.setSaved(stay.id, false);
+                    } catch (error) {
+                      if (context.mounted) showOperationError(context, error);
+                    }
+                  },
                 );
               },
-            ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

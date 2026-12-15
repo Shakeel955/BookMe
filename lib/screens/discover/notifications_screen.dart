@@ -1,99 +1,61 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
+import '../../services/database_service.dart';
+import '../../widgets/data_panel.dart';
 
-class NotificationItem {
-  final String title;
-  final String body;
-  final String time;
-  final IconData icon;
-  final bool isRead;
-
-  NotificationItem({
-    required this.title,
-    required this.body,
-    required this.time,
-    required this.icon,
-    this.isRead = false,
-  });
-}
-
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final List<NotificationItem> notifications = [
-      NotificationItem(
-        title: 'Student ID Verified! 🎉',
-        body: 'Your student ID has been approved. Enjoy 10% off stays of 3+ nights!',
-        time: '2 hours ago',
-        icon: Icons.verified_rounded,
-      ),
-      NotificationItem(
-        title: 'Upcoming Trip Reminder',
-        body: 'Your check-in at Scholar\'s Haven Boys Hostel is in 3 days.',
-        time: '1 day ago',
-        icon: Icons.calendar_today_rounded,
-      ),
-      NotificationItem(
-        title: 'Price Drop Alert 💰',
-        body: 'Capital Crest Guest House dropped rates by PKR 1,000 for this weekend.',
-        time: '3 days ago',
-        icon: Icons.local_offer_rounded,
-      ),
-    ];
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
 
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  final _db = DatabaseService();
+  late final _notices = _db.watchNotifications();
+
+  Future<void> _markRead(String id) async {
+    try {
+      await _db.markNoticeRead(id);
+    } catch (error) {
+      if (mounted) showOperationError(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('Notifications')),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: notifications.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final item = notifications[index];
-          return Card(
-            child: ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: const BoxDecoration(
-                  color: AppTheme.primaryLight,
-                  shape: BoxShape.circle,
+      body: DataPanel(
+        stream: _notices,
+        content: (context, snapshot) {
+          if (snapshot.docs.isEmpty) {
+            return const Center(child: Text('You have no notifications.'));
+          }
+          return ListView.separated(
+            itemCount: snapshot.docs.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final notice = snapshot.docs[index];
+              final data = notice.data();
+              final read = data['read'] == true;
+              return ListTile(
+                leading: Icon(
+                  read
+                      ? Icons.notifications_outlined
+                      : Icons.notifications_active,
                 ),
-                child: Icon(item.icon, color: AppTheme.primary, size: 24),
-              ),
-              title: Text(
-                item.title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.body,
-                      style: const TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 13,
+                title: Text(data['title'] as String? ?? 'BookMe'),
+                subtitle: Text(data['message'] as String? ?? ''),
+                trailing: read
+                    ? null
+                    : IconButton(
+                        tooltip: 'Mark as read',
+                        icon: const Icon(Icons.done),
+                        onPressed: () => _markRead(notice.id),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      item.time,
-                      style: const TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+              );
+            },
           );
         },
       ),

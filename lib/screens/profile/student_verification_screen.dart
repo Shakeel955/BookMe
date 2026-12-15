@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
 import '../../models/user_model.dart';
-import '../../data/dummy_data.dart';
+import '../../services/auth_service.dart';
 import '../../services/database_service.dart';
+import '../../widgets/data_panel.dart';
+
+String studentStatusLabel(StudentVerificationStatus status) => switch (status) {
+  StudentVerificationStatus.none => 'Apply for the verified student rate',
+  StudentVerificationStatus.pending => 'Waiting for review',
+  StudentVerificationStatus.verified => 'Verified student',
+  StudentVerificationStatus.rejected => 'Request declined',
+};
 
 class StudentVerificationScreen extends StatefulWidget {
   const StudentVerificationScreen({super.key});
@@ -14,241 +21,112 @@ class StudentVerificationScreen extends StatefulWidget {
 }
 
 class _StudentVerificationScreenState extends State<StudentVerificationScreen> {
-  final _univController = TextEditingController(text: 'NUST Islamabad');
-  final _studentIdController = TextEditingController(
-    text: 'NUST-2024-BSCS-0941',
-  );
-  bool _imageUploaded = true;
-  bool _isSubmitting = false;
+  final _form = GlobalKey<FormState>();
+  final _university = TextEditingController();
+  final _email = TextEditingController();
+  final _studentId = TextEditingController();
+  bool _busy = false;
 
-  void _submitVerification() async {
-    setState(() => _isSubmitting = true);
+  @override
+  void dispose() {
+    _university.dispose();
+    _email.dispose();
+    _studentId.dispose();
+    super.dispose();
+  }
 
-    await DatabaseService().submitStudentVerification(
-      userId: DummyData.currentUser.id,
-      university: _univController.text.trim(),
-      idNumber: _studentIdController.text.trim(),
-    );
-
-    if (!mounted) return;
-    setState(() {
-      _isSubmitting = false;
-      DummyData.currentUser = DummyData.currentUser.copyWith(
-        studentStatus: StudentVerificationStatus.verified,
-      );
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Student ID verified! 10% discount is now active.'),
-        backgroundColor: AppTheme.success,
-      ),
-    );
-    Navigator.of(context).pop();
+  Future<void> _submit() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    try {
+      await DatabaseService().perform('submitVerification', {
+        'university': _university.text.trim(),
+        'studentEmail': _email.text.trim(),
+        'idNumber': _studentId.text.trim(),
+      });
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) showOperationError(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final status = DummyData.currentUser.studentStatus;
-
+    final auth = AuthService();
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(title: const Text('Verify Student ID')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppTheme.primaryDark, AppTheme.primary],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
+      appBar: AppBar(title: const Text('Student verification')),
+      body: ListenableBuilder(
+        listenable: auth,
+        builder: (context, _) {
+          final status = auth.currentUser?.studentStatus;
+          if (status == null) return const SizedBox.shrink();
+          return Form(
+            key: _form,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  studentStatusLabel(status),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.school_rounded,
-                      color: Colors.white,
-                      size: 36,
+                const SizedBox(height: 12),
+                if (status == StudentVerificationStatus.verified)
+                  const Text(
+                    'A 10% room discount applies to stays of three nights or more.',
+                  )
+                else if (status == StudentVerificationStatus.pending)
+                  const Text(
+                    'BookMe will notify you after reviewing your institutional details.',
+                  )
+                else ...[
+                  const Text(
+                    'Send your institutional details for BookMe to review.',
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _university,
+                    enabled: !_busy,
+                    maxLength: 160,
+                    decoration: const InputDecoration(
+                      labelText: 'University or institution',
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text(
-                            'Unlock 10% Student Discount',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Applies automatically to stays of 3 nights or more in Islamabad & Rawalpindi.',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
+                    validator: (value) => value!.trim().isEmpty
+                        ? 'Enter your institution.'
+                        : null,
+                  ),
+                  TextFormField(
+                    controller: _email,
+                    enabled: !_busy,
+                    maxLength: 180,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Institutional email',
                     ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              if (status == StudentVerificationStatus.verified) ...[
-                Card(
-                  color: AppTheme.primaryLight,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20.0),
-                    child: Column(
-                      children: const [
-                        Icon(
-                          Icons.verified_user_rounded,
-                          color: AppTheme.primary,
-                          size: 64,
-                        ),
-                        SizedBox(height: 12),
-                        Text(
-                          'Student ID Verified! 🎓',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.primaryDark,
-                          ),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Your student status at NUST Islamabad is active. Enjoy 10% discount on all eligible hostel bookings.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppTheme.textSecondary,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
+                    validator: (value) =>
+                        RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                            .hasMatch(value!.trim())
+                        ? null
+                        : 'Enter an institutional email address.',
                   ),
-                ),
-              ] else ...[
-                const Text(
-                  'University Name',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _univController,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. NUST, FAST, COMSATS, QAU',
-                    prefixIcon: Icon(Icons.account_balance_rounded),
+                  TextFormField(
+                    controller: _studentId,
+                    enabled: !_busy,
+                    maxLength: 100,
+                    decoration: const InputDecoration(labelText: 'Student ID'),
+                    validator: (value) =>
+                        value!.trim().isEmpty ? 'Enter your student ID.' : null,
                   ),
-                ),
-                const SizedBox(height: 16),
-
-                const Text(
-                  'Student ID / Registration Roll No',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _studentIdController,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. 2024-BSCS-0941',
-                    prefixIcon: Icon(Icons.badge_outlined),
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: Text(_busy ? 'Submitting…' : 'Submit for review'),
                   ),
-                ),
-                const SizedBox(height: 20),
-
-                const Text(
-                  'Upload Student Card Photo',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-
-                GestureDetector(
-                  onTap: () => setState(() => _imageUploaded = true),
-                  child: Container(
-                    height: 150,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: _imageUploaded
-                            ? AppTheme.primary
-                            : AppTheme.border,
-                        width: _imageUploaded ? 2 : 1,
-                      ),
-                    ),
-                    child: _imageUploaded
-                        ? Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: const [
-                              Icon(
-                                Icons.check_circle_rounded,
-                                color: AppTheme.primary,
-                                size: 48,
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                'Student_Card_Front.jpg attached',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.primary,
-                                ),
-                              ),
-                              Text(
-                                'Tap to re-upload',
-                                style: TextStyle(
-                                  color: AppTheme.textSecondary,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          )
-                        : Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: const [
-                              Icon(
-                                Icons.cloud_upload_outlined,
-                                size: 48,
-                                color: AppTheme.textSecondary,
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                'Tap to upload front side of Student ID Card',
-                                style: TextStyle(color: AppTheme.textSecondary),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
-
-                const SizedBox(height: 32),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _isSubmitting ? null : _submitVerification,
-                    child: _isSubmitting
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text('Submit Verification Request'),
-                  ),
-                ),
+                ],
               ],
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

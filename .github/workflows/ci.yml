@@ -1,40 +1,38 @@
-name: BookMe CI/CD Pipeline
+name: BookMe checks
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
 
 jobs:
-  analyze_and_test:
-    name: Flutter Analyze & Test
+  flutter:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Java JDK
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          distribution: 'zulu'
-          java-version: '17'
+          channel: stable
+          flutter-version: '3.47.5'
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release --dart-define=FIREBASE_EMULATOR_HOST=127.0.0.1
 
-      - name: Set up Flutter SDK
-        uses: subosito/flutter-action@v2
+  firebase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          channel: 'stable'
-          flutter-version: '3.13.4'
-
-      - name: Install Dependencies
-        run: flutter pub get
-
-      - name: Analyze Project
-        run: flutter analyze
-
-      - name: Run Unit & Widget Tests
-        run: flutter test
-
-      - name: Build Web Bundle
-        run: flutter build web --release
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm --prefix functions ci
+      - run: npm --prefix functions test
+      - run: npx --yes firebase-tools@15.40.0 emulators:exec --project demo-bookme --only auth,firestore,functions "node functions/scripts/check-emulators.js"

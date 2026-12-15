@@ -1,338 +1,225 @@
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/dummy_data.dart';
-import '../firebase_options.dart';
 import '../models/user_model.dart';
+
+class AccountException implements Exception {
+  final String message;
+  const AccountException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 class AuthService extends ChangeNotifier {
   static final AuthService _instance = AuthService._internal();
   factory AuthService() => _instance;
+
   AuthService._internal() {
-    init();
+    _auth.authStateChanges().first.then((user) async {
+      try {
+        if (user != null) await _openAccount(user);
+      } catch (_) {
+        await _auth.signOut();
+        restoreError = 'Your session could not be restored. Sign in again.';
+      } finally {
+        isRestoring = false;
+        notifyListeners();
+      }
+    });
   }
 
+  final _auth = FirebaseAuth.instance;
+  StreamSubscription<User?>? _tokenWatch;
   UserModel? _currentUser;
-  bool _isLoggedIn = false;
-  bool _initialized = false;
-  String? _sessionToken;
-  String? _lastError;
+  String? restoreError;
+  bool isRestoring = true;
+  bool _isAdmin = false;
 
   UserModel? get currentUser => _currentUser;
-  bool get isLoggedIn => _isLoggedIn;
-  bool get isInitialized => _initialized;
-  bool get isDemoMode => !FirebaseBootstrap.isInitialized;
-  String? get sessionToken => _sessionToken;
-  String? get lastError => _lastError;
+  bool get isAdmin => _isAdmin;
+  bool get isEmailVerified => _auth.currentUser?.emailVerified == true;
 
-  Future<void> init() async {
-    if (_initialized) return;
+  Future<void> _openAccount(
+    User user, {
+    String? name,
+    String? phone,
+    bool requireAdmin = false,
+  }) async {
+    final token = await user.getIdTokenResult();
+    final admin = token.claims?['admin'] == true && user.emailVerified;
+    if (requireAdmin && !admin) {
+      throw const AccountException(
+        'This account has not been provisioned for admin access.',
+      );
+    }
 
+    final email = user.email;
+    if (email == null) {
+      throw const AccountException(
+        'This sign-in method does not have an email address.',
+      );
+    }
+    final preferences = await SharedPreferences.getInstance();
+    final profileKey = 'bookme.profile.${user.uid}';
+    final savedProfile = preferences.getString(profileKey);
+    final profile = savedProfile == null
+        ? UserModel(
+            id: user.uid,
+            name: name ?? user.displayName ?? email.split('@').first,
+            email: email,
+            phone: phone ?? '',
+            university: '',
+            cnicNumber: '',
+            avatarUrl: '',
+            studentStatus: StudentVerificationStatus.none,
+          )
+        : UserModel.fromMap(
+            jsonDecode(savedProfile) as Map<String, dynamic>,
+          );
+    if (savedProfile == null &&
+        !await preferences.setString(
+          profileKey,
+          jsonEncode(profile.toMap()),
+        )) {
+      throw const AccountException('Your profile could not be saved.');
+    }
+
+    if (_auth.currentUser?.uid != user.uid) return;
+    await _tokenWatch?.cancel();
+    _currentUser = profile;
+    _isAdmin = admin;
+    restoreError = null;
+    _tokenWatch = _auth.idTokenChanges().listen((activeUser) async {
+      if (activeUser?.uid != user.uid) {
+        await _closeAccount();
+        return;
+      }
+      try {
+        final refreshed = await activeUser!.getIdTokenResult();
+        if (_auth.currentUser?.uid != user.uid) return;
+        _isAdmin =
+            refreshed.claims?['admin'] == true && activeUser.emailVerified;
+      } on FirebaseAuthException {
+        _isAdmin = false;
+      }
+      notifyListeners();
+    }, onError: (Object _) {});
+    notifyListeners();
+  }
+
+  Future<void> signIn(
+    String email,
+    String password, {
+    bool requireAdmin = false,
+  }) async {
     try {
-      if (FirebaseBootstrap.isInitialized) {
-        final firebaseUser = FirebaseAuth.instance.currentUser;
-        if (firebaseUser != null) {
-          await _loadFirebaseUser(firebaseUser);
-        } else {
-          _isLoggedIn = false;
-          _currentUser = null;
-        }
-      } else {
-        await _loadDemoSession();
+      final result = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      try {
+        await _openAccount(result.user!, requireAdmin: requireAdmin);
+      } catch (_) {
+        await _auth.signOut();
+        rethrow;
       }
     } on FirebaseAuthException catch (error) {
-      _lastError = _firebaseAuthMessage(error);
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Firebase connection failed.';
-    } catch (error) {
-      _lastError = 'Unable to restore your session.';
-      if (kDebugMode) debugPrint('AuthService init error: $error');
-    } finally {
-      _initialized = true;
-      notifyListeners();
+      throw AccountException(_authMessage(error));
     }
   }
 
-  Future<void> _loadDemoSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    final userJson = prefs.getString('saved_user_profile');
-    final isLoggedIn = prefs.getBool('is_logged_in') ?? false;
-    final token = prefs.getString('session_token');
-
-    if (userJson != null && userJson.isNotEmpty) {
-      _currentUser = UserModel.fromMap(
-        jsonDecode(userJson) as Map<String, dynamic>,
-      );
-      DummyData.currentUser = _currentUser!;
-    }
-    _isLoggedIn = isLoggedIn && _currentUser != null;
-    _sessionToken = token;
-  }
-
-  Future<void> _loadFirebaseUser(User firebaseUser) async {
-    final profileRef = FirebaseFirestore.instance
-        .collection('users')
-        .doc(firebaseUser.uid);
-    final profileSnapshot = await profileRef.get();
-
-    if (profileSnapshot.exists) {
-      _currentUser = UserModel.fromMap(profileSnapshot.data()!);
-    } else {
-      _currentUser = UserModel(
-        id: firebaseUser.uid,
-        name:
-            firebaseUser.displayName ??
-            (firebaseUser.email?.split('@').first ?? 'BookMe User'),
-        email: firebaseUser.email ?? '',
-        phone: firebaseUser.phoneNumber ?? '',
-        university: '',
-        cnicNumber: '',
-        avatarUrl: firebaseUser.photoURL ?? '',
-        studentStatus: StudentVerificationStatus.none,
-      );
-      await profileRef.set(_currentUser!.toMap());
-    }
-
-    _isLoggedIn = true;
-    _sessionToken = await firebaseUser.getIdToken();
-    DummyData.currentUser = _currentUser!;
-  }
-
-  Future<void> _saveToPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (_currentUser != null) {
-      await prefs.setString(
-        'saved_user_profile',
-        jsonEncode(_currentUser!.toMap()),
-      );
-    } else {
-      await prefs.remove('saved_user_profile');
-    }
-    await prefs.setBool('is_logged_in', _isLoggedIn);
-    if (_sessionToken != null) {
-      await prefs.setString('session_token', _sessionToken!);
-    } else {
-      await prefs.remove('session_token');
-    }
-  }
-
-  Future<bool> signIn({required String email, required String password}) async {
-    _lastError = null;
-    if (!email.contains('@')) {
-      _lastError = 'Enter a valid email address.';
-      notifyListeners();
-      return false;
-    }
-    if (password.length < 8) {
-      _lastError = 'Password must be at least 8 characters.';
-      notifyListeners();
-      return false;
-    }
-
-    try {
-      if (FirebaseBootstrap.isInitialized) {
-        final credential = await FirebaseAuth.instance
-            .signInWithEmailAndPassword(email: email, password: password);
-        await _loadFirebaseUser(credential.user!);
-        await _saveToPrefs();
-      } else {
-        _currentUser = _demoUser(
-          id: 'demo-${email.hashCode.abs()}',
-          name: email.split('@').first.replaceAll('.', ' '),
-          email: email,
-          phone: '+92 300 1234567',
-          studentStatus: email.toLowerCase().contains('.edu.pk')
-              ? StudentVerificationStatus.verified
-              : StudentVerificationStatus.none,
-        );
-        _isLoggedIn = true;
-        _sessionToken = 'demo-session';
-        DummyData.currentUser = _currentUser!;
-        await _saveToPrefs();
-      }
-
-      notifyListeners();
-      return true;
-    } on FirebaseAuthException catch (error) {
-      _lastError = _firebaseAuthMessage(error);
-      notifyListeners();
-      return false;
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Firebase connection failed.';
-      notifyListeners();
-      return false;
-    }
-  }
-
-  Future<bool> signUp({
+  Future<void> signUp({
     required String name,
     required String email,
     required String phone,
     required String password,
   }) async {
-    _lastError = null;
-    if (name.trim().isEmpty || !email.contains('@') || password.length < 8) {
-      _lastError =
-          'Enter your name, a valid email, and a password with 8+ characters.';
-      notifyListeners();
-      return false;
-    }
-
     try {
-      if (FirebaseBootstrap.isInitialized) {
-        final credential = await FirebaseAuth.instance
-            .createUserWithEmailAndPassword(email: email, password: password);
-        await credential.user!.updateDisplayName(name);
-        _currentUser = UserModel(
-          id: credential.user!.uid,
-          name: name,
-          email: email,
-          phone: phone,
-          university: '',
-          cnicNumber: '',
-          avatarUrl: credential.user!.photoURL ?? '',
-          studentStatus: StudentVerificationStatus.pending,
+      final result = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      try {
+        await _openAccount(result.user!, name: name, phone: phone);
+      } catch (_) {
+        await _auth.signOut();
+        throw const AccountException(
+          'Your account was created. Sign in to finish setting up your profile.',
         );
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(_currentUser!.id)
-            .set(_currentUser!.toMap());
-        _isLoggedIn = true;
-        _sessionToken = await credential.user!.getIdToken();
-        DummyData.currentUser = _currentUser!;
-        await _saveToPrefs();
-      } else {
-        _currentUser = _demoUser(
-          id: 'demo-${email.hashCode.abs()}',
-          name: name,
-          email: email,
-          phone: phone,
-          studentStatus: email.toLowerCase().contains('.edu.pk')
-              ? StudentVerificationStatus.pending
-              : StudentVerificationStatus.none,
-        );
-        _isLoggedIn = true;
-        _sessionToken = 'demo-session';
-        DummyData.currentUser = _currentUser!;
-        await _saveToPrefs();
       }
-
-      notifyListeners();
-      return true;
     } on FirebaseAuthException catch (error) {
-      _lastError = _firebaseAuthMessage(error);
-      notifyListeners();
-      return false;
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Firebase connection failed.';
-      notifyListeners();
-      return false;
+      throw AccountException(_authMessage(error));
     }
   }
 
-  Future<void> updateProfile(UserModel updatedUser) async {
-    _lastError = null;
-    try {
-      if (FirebaseBootstrap.isInitialized) {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(updatedUser.id)
-            .set(updatedUser.toMap(), SetOptions(merge: true));
-      }
-      _currentUser = updatedUser;
-      DummyData.currentUser = updatedUser;
-      await _saveToPrefs();
-      notifyListeners();
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Profile update failed.';
-      notifyListeners();
-    }
+  Future<void> updateProfile({
+    required String name,
+    required String phone,
+  }) async {
+    final user = _currentUser;
+    if (user == null) throw const AccountException('Sign in again.');
+    final updated = user.copyWith(name: name, phone: phone);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(
+      'bookme.profile.${user.id}',
+      jsonEncode(updated.toMap()),
+    );
+    _currentUser = updated;
+    notifyListeners();
   }
 
-  Future<bool> sendPasswordResetEmail(String email) async {
-    _lastError = null;
+  Future<void> sendPasswordResetEmail(String email) async {
     try {
-      if (FirebaseBootstrap.isInitialized) {
-        await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-      }
-      return true;
+      await _auth.sendPasswordResetEmail(email: email);
     } on FirebaseAuthException catch (error) {
-      _lastError = _firebaseAuthMessage(error);
-      notifyListeners();
-      return false;
+      if (error.code != 'user-not-found') {
+        throw AccountException(_authMessage(error));
+      }
     }
   }
 
-  Future<bool> verifyPhoneOtp(String code) async {
-    if (FirebaseBootstrap.isInitialized) {
-      _lastError =
-          'Phone verification requires a configured SMS verification flow.';
-      notifyListeners();
-      return false;
-    }
-    return code == '4821';
+  Future<void> sendEmailVerification() async {
+    final account = _auth.currentUser;
+    if (account == null) throw const AccountException('Sign in again.');
+    await account.sendEmailVerification();
+  }
+
+  Future<bool> refreshEmailVerification() async {
+    final account = _auth.currentUser;
+    if (account == null) throw const AccountException('Sign in again.');
+    await account.reload();
+    await _auth.currentUser?.getIdToken(true);
+    notifyListeners();
+    return isEmailVerified;
   }
 
   Future<void> signOut() async {
-    _lastError = null;
-    try {
-      if (FirebaseBootstrap.isInitialized) {
-        await FirebaseAuth.instance.signOut();
-      }
-      _isLoggedIn = false;
-      _currentUser = null;
-      _sessionToken = null;
-      await _saveToPrefs();
-      notifyListeners();
-    } on FirebaseAuthException catch (error) {
-      _lastError = _firebaseAuthMessage(error);
-      notifyListeners();
-    }
+    await _auth.signOut();
+    await _closeAccount();
   }
 
-  UserModel _demoUser({
-    required String id,
-    required String name,
-    required String email,
-    required String phone,
-    required StudentVerificationStatus studentStatus,
-  }) {
-    return UserModel(
-      id: id,
-      name: name,
-      email: email,
-      phone: phone,
-      university: email.toLowerCase().contains('.edu.pk')
-          ? 'NUST Islamabad'
-          : 'Islamabad Higher Education',
-      cnicNumber: '',
-      avatarUrl: '',
-      studentStatus: studentStatus,
-    );
+  Future<void> _closeAccount() async {
+    _currentUser = null;
+    _isAdmin = false;
+    unawaited(_tokenWatch?.cancel());
+    _tokenWatch = null;
+    notifyListeners();
   }
 
-  String _firebaseAuthMessage(FirebaseAuthException error) {
-    switch (error.code) {
-      case 'invalid-email':
-        return 'The email address is not valid.';
-      case 'user-disabled':
-        return 'This account has been disabled.';
-      case 'user-not-found':
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'Email or password is incorrect.';
-      case 'email-already-in-use':
-        return 'An account already uses this email.';
-      case 'weak-password':
-        return 'Use a stronger password with at least 8 characters.';
-      case 'too-many-requests':
-        return 'Too many attempts. Please wait and try again.';
-      default:
-        return error.message ?? 'Authentication failed. Please try again.';
-    }
-  }
+  String _authMessage(FirebaseAuthException error) => switch (error.code) {
+    'invalid-email' => 'Enter a valid email address.',
+    'email-already-in-use' => 'An account already uses this email.',
+    'invalid-credential' ||
+    'user-not-found' ||
+    'wrong-password' => 'Email or password is incorrect.',
+    'weak-password' => 'Choose a stronger password.',
+    'user-disabled' => 'This account is disabled.',
+    'too-many-requests' => 'Too many attempts. Try again in a few minutes.',
+    _ => 'Authentication failed. Please try again.',
+  };
 }

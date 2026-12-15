@@ -31,6 +31,7 @@ class RoomOption {
   final String name; // e.g. "Shared Dorm Bed (4-Bed)", "Private Room with Bath"
   final double pricePerNight;
   final int bedsAvailable;
+  final int guestCapacity;
   final String capacityInfo;
   final List<String> features;
 
@@ -41,6 +42,7 @@ class RoomOption {
     required this.bedsAvailable,
     required this.capacityInfo,
     required this.features,
+    this.guestCapacity = 1,
   });
 
   factory RoomOption.fromMap(Map<String, dynamic> map) {
@@ -49,6 +51,7 @@ class RoomOption {
       name: map['name']?.toString() ?? '',
       pricePerNight: (map['pricePerNight'] as num?)?.toDouble() ?? 0,
       bedsAvailable: (map['bedsAvailable'] as num?)?.toInt() ?? 0,
+      guestCapacity: (map['guestCapacity'] as num?)?.toInt() ?? 1,
       capacityInfo: map['capacityInfo']?.toString() ?? '',
       features:
           (map['features'] as List?)
@@ -64,6 +67,7 @@ class RoomOption {
       'name': name,
       'pricePerNight': pricePerNight,
       'bedsAvailable': bedsAvailable,
+      'guestCapacity': guestCapacity,
       'capacityInfo': capacityInfo,
       'features': features,
     };
@@ -146,6 +150,7 @@ class StayModel {
   final bool isStudentPick;
   final bool isPopular;
   final String hostId;
+  final String approval;
 
   StayModel({
     required this.id,
@@ -170,6 +175,7 @@ class StayModel {
     this.isStudentPick = false,
     this.isPopular = false,
     this.hostId = '',
+    this.approval = '',
   });
 
   StayModel withHostId(String hostId) {
@@ -196,6 +202,7 @@ class StayModel {
       isStudentPick: isStudentPick,
       isPopular: isPopular,
       hostId: hostId,
+      approval: approval,
     );
   }
 
@@ -257,6 +264,7 @@ class StayModel {
       isStudentPick: map['isStudentPick'] == true,
       isPopular: map['isPopular'] == true,
       hostId: map['hostId']?.toString() ?? '',
+      approval: map['approval']?.toString() ?? '',
     );
   }
 
@@ -284,6 +292,7 @@ class StayModel {
       'isStudentPick': isStudentPick,
       'isPopular': isPopular,
       'hostId': hostId,
+      'approval': approval,
     };
   }
 }

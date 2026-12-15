@@ -2,50 +2,65 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
 
-    function isOwner(userId) {
-      return signedIn() && request.auth.uid == userId;
+    function admin() {
+      return request.auth != null && request.auth.token.get('admin', false) == true
+        && request.auth.token.get('email_verified', false) == true;
     }
 
-    function isAdmin() {
-      return signedIn() && request.auth.token.admin == true;
+    function profileFieldsValid() {
+      let profile = request.resource.data;
+      return profile.name is string && profile.name.size() > 0 && profile.name.size() <= 100
+        && profile.phone is string && profile.phone.size() <= 30;
     }
 
-    match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) || isAdmin();
-      allow delete: if false;
+    match /users/{uid} {
+      allow read: if owner(uid) || admin();
+      allow create: if owner(uid) && profileFieldsValid()
+        && request.resource.data.keys().hasOnly([
+          'id', 'name', 'email', 'phone', 'university', 'cnicNumber',
+          'avatarUrl', 'studentStatus', 'isHost'
+        ])
+        && request.resource.data.id == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.studentStatus == 0
+        && request.resource.data.isHost == false
+        && request.resource.data.university == ''
+        && request.resource.data.cnicNumber == ''
+        && request.resource.data.avatarUrl == '';
+      allow update: if owner(uid) && profileFieldsValid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone']);
+
+      match /saved/{stayId} {
+        allow read, delete: if owner(uid);
+        allow create: if owner(uid) && request.resource.data.keys().hasOnly(['savedAt'])
+          && request.resource.data.savedAt == request.time
+          && get(/databases/$(database)/documents/stays/$(stayId)).data.approval == 'published';
+      }
+
+      match /notifications/{notificationId} {
+        allow read: if owner(uid);
+        allow update: if owner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read == true;
+      }
     }
 
     match /stays/{stayId} {
-      allow read: if true;
-      allow create, update: if signedIn() &&
-        (isAdmin() || request.resource.data.hostId == request.auth.uid);
-      allow delete: if false;
+      allow read: if admin() || resource.data.get('approval', '') == 'published'
+        || owner(resource.data.get('hostId', ''));
     }
 
     match /bookings/{bookingId} {
-      allow create: if signedIn() &&
-        request.resource.data.userId == request.auth.uid;
-      allow read: if signedIn() &&
-        (resource.data.userId == request.auth.uid || isAdmin());
-      allow update: if signedIn() &&
-        (resource.data.userId == request.auth.uid || isAdmin());
-      allow delete: if false;
+      allow read: if admin() || owner(resource.data.userId)
+        || owner(resource.data.get('hostId', ''));
     }
 
-    match /student_verifications/{userId} {
-      allow create, update: if isOwner(userId);
-      allow read: if isOwner(userId) || isAdmin();
-      allow delete: if false;
-    }
-
-    match /{document=**} {
-      allow read, write: if isAdmin();
+    match /student_verifications/{uid} {
+      allow read: if owner(uid) || admin();
     }
   }
 }

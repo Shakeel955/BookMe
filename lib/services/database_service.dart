@@ -1,260 +1,244 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:async';
+import 'dart:convert';
 
-import '../data/dummy_data.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:http/http.dart' as http;
+
 import '../firebase_options.dart';
 import '../models/booking_model.dart';
 import '../models/stay_model.dart';
-import 'auth_service.dart';
+import '../models/user_model.dart';
+import '../utils/booking_dates.dart';
 
-class DatabaseService extends ChangeNotifier {
-  static final DatabaseService _instance = DatabaseService._internal();
-  factory DatabaseService() => _instance;
-  DatabaseService._internal() {
-    init();
+class BookingServiceException implements Exception {
+  final String message;
+  const BookingServiceException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class DatabaseService {
+  final _db = FirebaseFirestore.instance;
+
+  String get _uid {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw const BookingServiceException('Sign in to continue.');
+    }
+    return user.uid;
   }
 
-  final List<StayModel> _liveStays = List.from(DummyData.stays);
-  final List<BookingModel> _liveBookings = List.from(DummyData.bookings);
-  final Set<String> _savedStayIds = Set.from(DummyData.savedStayIds);
-  bool _initialized = false;
-  String? _lastError;
+  CollectionReference<Map<String, dynamic>> get _stays =>
+      _db.collection('stays');
+  CollectionReference<Map<String, dynamic>> get _bookings =>
+      _db.collection('bookings');
 
-  List<StayModel> get liveStays => List.unmodifiable(_liveStays);
-  List<BookingModel> get liveBookings => List.unmodifiable(_liveBookings);
-  Set<String> get savedStayIds => Set.unmodifiable(_savedStayIds);
-  bool get isInitialized => _initialized;
-  bool get isDemoMode => !FirebaseBootstrap.isInitialized;
-  String? get lastError => _lastError;
+  CollectionReference<Map<String, dynamic>> _accountCollection(String name) =>
+      _db.collection('users').doc(_uid).collection(name);
 
-  Future<void> init() async {
-    if (_initialized) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedIds = prefs.getStringList('user_saved_stay_ids');
-      if (savedIds != null) {
-        _savedStayIds
-          ..clear()
-          ..addAll(savedIds);
-        DummyData.savedStayIds = savedIds;
-      }
+  String newBookingCode() => 'BM-${_bookings.doc().id}';
+  String newListingId() => _stays.doc().id;
 
-      if (FirebaseBootstrap.isInitialized) {
-        final userId = AuthService().currentUser?.id;
-        if (userId != null && userId.isNotEmpty) {
-          final profile = await FirebaseFirestore.instance
-              .collection('users')
-              .doc(userId)
-              .get();
-          final remoteIds = profile.data()?['savedStayIds'] as List?;
-          if (remoteIds != null) {
-            _savedStayIds
-              ..clear()
-              ..addAll(remoteIds.map((id) => id.toString()));
-          }
+  Stream<List<StayModel>> watchStays() => _stays
+      .where('approval', isEqualTo: 'published')
+      .snapshots()
+      .map(_stayList);
+
+  Stream<List<StayModel>> watchHostStays() =>
+      _stays.where('hostId', isEqualTo: _uid).snapshots().map(_stayList);
+
+  Stream<List<StayModel>> watchAdminStays() =>
+      _stays.snapshots().map(_stayList);
+
+  List<StayModel> _stayList(QuerySnapshot<Map<String, dynamic>> snapshot) {
+    return snapshot.docs
+        .map((doc) => StayModel.fromMap({...doc.data(), 'id': doc.id}))
+        .toList()
+      ..sort(
+        (left, right) =>
+            left.name.toLowerCase().compareTo(right.name.toLowerCase()),
+      );
+  }
+
+  Stream<Set<String>> watchSavedIds() =>
+      _accountCollection('saved')
+          .snapshots()
+          .map((snapshot) => snapshot.docs.map((doc) => doc.id).toSet());
+
+  Future<void> setSaved(String stayId, bool saved) async {
+    final ref = _accountCollection('saved').doc(stayId);
+    if (saved) {
+      await _db.runTransaction((transaction) async {
+        if (!(await transaction.get(ref)).exists) {
+          transaction.set(ref, {'savedAt': FieldValue.serverTimestamp()});
         }
-      }
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Unable to load saved stays.';
-    } catch (error) {
-      _lastError = 'Unable to load local saved stays.';
-      if (kDebugMode) debugPrint('DatabaseService init error: $error');
-    } finally {
-      _initialized = true;
-      notifyListeners();
-    }
-  }
-
-  Future<void> _persistSavedIds() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('user_saved_stay_ids', _savedStayIds.toList());
-
-    if (FirebaseBootstrap.isInitialized) {
-      final userId = AuthService().currentUser?.id;
-      if (userId != null && userId.isNotEmpty) {
-        await FirebaseFirestore.instance.collection('users').doc(userId).set({
-          'savedStayIds': _savedStayIds.toList(),
-        }, SetOptions(merge: true));
-      }
-    }
-  }
-
-  bool isStaySaved(String stayId) => _savedStayIds.contains(stayId);
-
-  Future<void> toggleSaveStay(String stayId) async {
-    _lastError = null;
-    if (_savedStayIds.contains(stayId)) {
-      _savedStayIds.remove(stayId);
+      });
     } else {
-      _savedStayIds.add(stayId);
-    }
-    DummyData.savedStayIds = _savedStayIds.toList();
-
-    try {
-      await _persistSavedIds();
-      notifyListeners();
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Unable to save this stay.';
-      notifyListeners();
-    } catch (error) {
-      _lastError = 'Unable to save this stay.';
-      notifyListeners();
+      await ref.delete();
     }
   }
 
-  Future<List<StayModel>> fetchStays({
-    String? query,
-    String? category,
-    double? maxPrice,
-    String? city,
-  }) async {
-    _lastError = null;
-    if (FirebaseBootstrap.isInitialized) {
-      try {
-        final snapshot = await FirebaseFirestore.instance
-            .collection('stays')
-            .get();
-        final stays = snapshot.docs
-            .map((doc) => StayModel.fromMap(doc.data()))
-            .toList();
-        return _filterStays(
-          stays,
-          query: query,
-          category: category,
-          maxPrice: maxPrice,
-          city: city,
-        );
-      } on FirebaseException catch (error) {
-        _lastError = error.message ?? 'Unable to load stays.';
-        notifyListeners();
-        return [];
-      }
-    }
-
-    return _filterStays(
-      _liveStays,
-      query: query,
-      category: category,
-      maxPrice: maxPrice,
-      city: city,
+  Stream<List<BookingModel>> watchBookings({
+    bool host = false,
+    bool admin = false,
+  }) {
+    final query = admin
+        ? _bookings
+        : _bookings.where(host ? 'hostId' : 'userId', isEqualTo: _uid);
+    return query.snapshots().map(
+      (snapshot) => snapshot.docs.map((doc) => _booking(doc)).toList()
+        ..sort((left, right) => right.bookingDate.compareTo(left.bookingDate)),
     );
   }
 
-  Future<bool> addListing(StayModel stay) async {
-    _lastError = null;
-    try {
-      final listing = stay.withHostId(AuthService().currentUser?.id ?? '');
-      if (FirebaseBootstrap.isInitialized) {
-        await FirebaseFirestore.instance
-            .collection('stays')
-            .doc(listing.id)
-            .set(listing.toMap());
-      }
-      _liveStays.insert(0, listing);
-      DummyData.stays.insert(0, listing);
-      notifyListeners();
-      return true;
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Unable to add this listing.';
-      notifyListeners();
-      return false;
+  Stream<BookingModel> watchBooking(String code) =>
+      _bookings.doc(code).snapshots().map(_booking);
+
+  BookingModel _booking(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    if (data == null) {
+      throw const BookingServiceException('Reservation not found.');
     }
+    return BookingModel.fromMap({...data, 'bookingCode': doc.id});
   }
 
-  Future<bool> createBooking(BookingModel booking) async {
-    _lastError = null;
-    try {
-      final userId = AuthService().currentUser?.id ?? booking.userId;
-      final bookingWithUser = booking.copyWith(userId: userId);
-      if (FirebaseBootstrap.isInitialized) {
-        await FirebaseFirestore.instance
-            .collection('bookings')
-            .doc(bookingWithUser.bookingCode)
-            .set(bookingWithUser.toMap());
-      }
-      _liveBookings.insert(0, bookingWithUser);
-      DummyData.bookings.insert(0, bookingWithUser);
-      notifyListeners();
-      return true;
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Unable to create this booking.';
-      notifyListeners();
-      return false;
-    }
-  }
-
-  Future<List<BookingModel>> fetchUserBookings(String userId) async {
-    _lastError = null;
-    if (!FirebaseBootstrap.isInitialized) {
-      return List.unmodifiable(_liveBookings);
-    }
-
-    try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('bookings')
-          .where('userId', isEqualTo: userId)
-          .get();
-      return snapshot.docs
-          .map((doc) => BookingModel.fromMap(doc.data()))
-          .toList();
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Unable to load bookings.';
-      notifyListeners();
-      return [];
-    }
-  }
-
-  Future<bool> submitStudentVerification({
-    required String userId,
-    required String university,
-    required String idNumber,
+  Future<BookingModel> reserve({
+    required String bookingCode,
+    required String stayId,
+    required String roomId,
+    required DateTimeRangeInput dates,
+    required int guests,
+    required String guestName,
+    required String guestPhone,
   }) async {
-    _lastError = null;
-    try {
-      if (FirebaseBootstrap.isInitialized) {
-        await FirebaseFirestore.instance
-            .collection('student_verifications')
-            .doc(userId)
-            .set({
-              'userId': userId,
-              'university': university,
-              'idNumber': idNumber,
-              'status': 'pending',
-              'submittedAt': FieldValue.serverTimestamp(),
-            });
-      }
-      return true;
-    } on FirebaseException catch (error) {
-      _lastError = error.message ?? 'Unable to submit student verification.';
-      notifyListeners();
-      return false;
-    }
+    await perform('reserve', {
+      'bookingCode': bookingCode,
+      'stayId': stayId,
+      'roomId': roomId,
+      ...dates.toMap(),
+      'guestCount': guests,
+      'guestName': guestName,
+      'guestPhone': guestPhone,
+    });
+    final doc = await _bookings
+        .doc(bookingCode)
+        .get(const GetOptions(source: Source.server));
+    return _booking(doc);
   }
 
-  List<StayModel> _filterStays(
-    List<StayModel> stays, {
-    String? query,
-    String? category,
-    double? maxPrice,
-    String? city,
-  }) {
-    return stays.where((stay) {
-      final normalizedQuery = query?.toLowerCase() ?? '';
-      final matchesQuery =
-          normalizedQuery.isEmpty ||
-          stay.name.toLowerCase().contains(normalizedQuery) ||
-          stay.area.toLowerCase().contains(normalizedQuery) ||
-          stay.city.toLowerCase().contains(normalizedQuery);
-      final matchesCategory =
-          category == null || category == 'All' || stay.type == category;
-      final matchesPrice =
-          maxPrice == null || stay.startingPricePerNight <= maxPrice;
-      final matchesCity =
-          city == null ||
-          city.isEmpty ||
-          stay.city.toLowerCase() == city.toLowerCase();
-      return matchesQuery && matchesCategory && matchesPrice && matchesCity;
-    }).toList();
+  Future<void> cancel(String bookingCode) =>
+      perform('cancel', {'bookingCode': bookingCode});
+
+  Future<void> reschedule(String bookingCode, DateTimeRangeInput dates) =>
+      perform('reschedule', {'bookingCode': bookingCode, ...dates.toMap()});
+
+  Future<void> updateTripStatus(String bookingCode, BookingStatus status) =>
+      perform('updateTripStatus', {
+        'bookingCode': bookingCode,
+        'status': status.name,
+      });
+
+  Future<void> submitReview(String bookingCode, int rating, String comment) =>
+      perform('review', {
+        'bookingCode': bookingCode,
+        'rating': rating,
+        'comment': comment,
+      });
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchNotifications() =>
+      _accountCollection('notifications')
+          .orderBy('createdAt', descending: true)
+          .limit(100)
+          .snapshots();
+
+  Future<void> markNoticeRead(String noticeId) async =>
+      _accountCollection('notifications').doc(noticeId).update({'read': true});
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchPendingVerifications() => _db
+      .collection('student_verifications')
+      .where('status', isEqualTo: 'pending')
+      .snapshots();
+
+  Stream<List<UserModel>> watchAdminAccounts() => _db
+      .collection('users')
+      .orderBy('name')
+      .snapshots()
+      .map(
+        (snapshot) =>
+            snapshot.docs.map((doc) => UserModel.fromMap(doc.data())).toList(),
+      );
+
+  Future<void> perform(String action, Map<String, Object?> fields) async {
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    if (token == null) {
+      throw const BookingServiceException('Sign in to continue.');
+    }
+    final project = Firebase.app().options.projectId;
+    const region = FirebaseBootstrap.functionsRegion;
+    const host = FirebaseBootstrap.emulatorHost;
+    final uri = host.isEmpty
+        ? Uri.https('$region-$project.cloudfunctions.net', '/bookMe')
+        : Uri(
+            scheme: 'http',
+            host: host,
+            port: 5001,
+            path: '/$project/$region/bookMe',
+          );
+
+    try {
+      final response = await http
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'data': {...fields, 'action': action},
+            }),
+          )
+          .timeout(const Duration(seconds: 35));
+
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      if (body is Map && body['error'] is Map) {
+        final error = body['error'] as Map;
+        final message = error['status'] == 'INTERNAL' ? null : error['message'];
+        throw BookingServiceException(
+          message is String && message.isNotEmpty
+              ? message
+              : 'BookMe could not complete the request. Try again.',
+        );
+      }
+      if (response.statusCode != 200 ||
+          body is! Map ||
+          !body.containsKey('result')) {
+        throw const BookingServiceException(
+          'BookMe could not complete the request. Try again.',
+        );
+      }
+    } on TimeoutException {
+      throw const BookingServiceException(
+        'The connection timed out. You can safely retry.',
+      );
+    } on FormatException {
+      throw const BookingServiceException(
+        'The BookMe server is unavailable. Try again later.',
+      );
+    } on http.ClientException {
+      throw const BookingServiceException(
+        'Could not connect to BookMe. Check your connection.',
+      );
+    }
   }
+}
+
+String describeError(Object error) {
+  if (error is BookingServiceException) return error.message;
+  if (error is FirebaseException && error.code == 'permission-denied') {
+    return 'You do not have permission to complete this action.';
+  }
+  return 'Could not load or save your data. Try again.';
 }

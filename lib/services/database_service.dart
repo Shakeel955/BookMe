@@ -1,12 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:http/http.dart' as http;
 
-import '../firebase_options.dart';
 import '../models/booking_model.dart';
 import '../models/stay_model.dart';
 import '../models/user_model.dart';
@@ -21,6 +17,9 @@ class BookingServiceException implements Exception {
 }
 
 class DatabaseService {
+  /// Rows per page in admin and booking lists.
+  static const pageSize = 30;
+
   final _db = FirebaseFirestore.instance;
 
   String get _uid {
@@ -42,16 +41,22 @@ class DatabaseService {
   String newBookingCode() => 'BM-${_bookings.doc().id}';
   String newListingId() => _stays.doc().id;
 
-  Stream<List<StayModel>> watchStays() => _stays
+  /// Published listings, a page at a time (name order), so a session reads a
+  /// bounded number of documents however large the catalogue grows.
+  Stream<List<StayModel>> watchStays({int limit = pageSize}) => _stays
       .where('approval', isEqualTo: 'published')
+      .orderBy('name')
+      .limit(limit)
       .snapshots()
       .map(_stayList);
 
   Stream<List<StayModel>> watchHostStays() =>
       _stays.where('hostId', isEqualTo: _uid).snapshots().map(_stayList);
 
-  Stream<List<StayModel>> watchAdminStays() =>
-      _stays.snapshots().map(_stayList);
+  /// Admin lists are paged: [limit] grows by one page each time the admin
+  /// taps "Load more", which keeps reads inside the free daily quota.
+  Stream<List<StayModel>> watchAdminStays({int limit = pageSize}) =>
+      _stays.orderBy('name').limit(limit).snapshots().map(_stayList);
 
   List<StayModel> _stayList(QuerySnapshot<Map<String, dynamic>> snapshot) {
     return snapshot.docs
@@ -84,14 +89,63 @@ class DatabaseService {
   Stream<List<BookingModel>> watchBookings({
     bool host = false,
     bool admin = false,
+    int limit = pageSize,
   }) {
     final query = admin
         ? _bookings
         : _bookings.where(host ? 'hostId' : 'userId', isEqualTo: _uid);
-    return query.snapshots().map(
-      (snapshot) => snapshot.docs.map((doc) => _booking(doc)).toList()
-        ..sort((left, right) => right.bookingDate.compareTo(left.bookingDate)),
-    );
+    return query
+        .orderBy('bookingDate', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs.map((doc) => _booking(doc)).toList()
+            ..sort(
+              (left, right) => right.bookingDate.compareTo(left.bookingDate),
+            ),
+        );
+  }
+
+  /// Reservations that need the host (or an admin) to act: confirmed ones
+  /// whose check-in day has passed (mark no-show) and checked-in ones whose
+  /// stay has ended (record payment / complete). At most 20 of each.
+  Stream<List<BookingModel>> watchNeedsAttention({bool admin = false}) {
+    final today = pakistanTodayNumber();
+    Query<Map<String, dynamic>> open(String status) {
+      final base = admin
+          ? _bookings
+          : _bookings.where('hostId', isEqualTo: _uid);
+      return base
+          .where('status', isEqualTo: status)
+          .where('checkInDay', isLessThan: today)
+          .limit(20);
+    }
+
+    final late = StreamController<List<BookingModel>>();
+    var confirmed = <BookingModel>[];
+    var checkedIn = <BookingModel>[];
+    void emit() => late.add([
+      ...confirmed,
+      ...checkedIn.where(
+        (b) => !calendarDate(b.checkOut).isAfter(pakistanToday()),
+      ),
+    ]);
+    final subscriptions = [
+      open('confirmed').snapshots().listen((snapshot) {
+        confirmed = snapshot.docs.map(_booking).toList();
+        emit();
+      }, onError: late.addError),
+      open('checkedIn').snapshots().listen((snapshot) {
+        checkedIn = snapshot.docs.map(_booking).toList();
+        emit();
+      }, onError: late.addError),
+    ];
+    late.onCancel = () {
+      for (final subscription in subscriptions) {
+        subscription.cancel();
+      }
+    };
+    return late.stream;
   }
 
   Stream<BookingModel> watchBooking(String code) =>
@@ -105,49 +159,6 @@ class DatabaseService {
     return BookingModel.fromMap({...data, 'bookingCode': doc.id});
   }
 
-  Future<BookingModel> reserve({
-    required String bookingCode,
-    required String stayId,
-    required String roomId,
-    required DateTimeRangeInput dates,
-    required int guests,
-    required String guestName,
-    required String guestPhone,
-  }) async {
-    await perform('reserve', {
-      'bookingCode': bookingCode,
-      'stayId': stayId,
-      'roomId': roomId,
-      ...dates.toMap(),
-      'guestCount': guests,
-      'guestName': guestName,
-      'guestPhone': guestPhone,
-    });
-    final doc = await _bookings
-        .doc(bookingCode)
-        .get(const GetOptions(source: Source.server));
-    return _booking(doc);
-  }
-
-  Future<void> cancel(String bookingCode) =>
-      perform('cancel', {'bookingCode': bookingCode});
-
-  Future<void> reschedule(String bookingCode, DateTimeRangeInput dates) =>
-      perform('reschedule', {'bookingCode': bookingCode, ...dates.toMap()});
-
-  Future<void> updateTripStatus(String bookingCode, BookingStatus status) =>
-      perform('updateTripStatus', {
-        'bookingCode': bookingCode,
-        'status': status.name,
-      });
-
-  Future<void> submitReview(String bookingCode, int rating, String comment) =>
-      perform('review', {
-        'bookingCode': bookingCode,
-        'rating': rating,
-        'comment': comment,
-      });
-
   Stream<QuerySnapshot<Map<String, dynamic>>> watchNotifications() =>
       _accountCollection('notifications')
           .orderBy('createdAt', descending: true)
@@ -157,82 +168,57 @@ class DatabaseService {
   Future<void> markNoticeRead(String noticeId) async =>
       _accountCollection('notifications').doc(noticeId).update({'read': true});
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> watchPendingVerifications() => _db
+  Future<void> markAllNoticesRead() async {
+    final unread = await _accountCollection('notifications')
+        .where('read', isEqualTo: false)
+        .limit(200)
+        .get();
+    if (unread.docs.isEmpty) return;
+    final batch = _db.batch();
+    for (final notice in unread.docs) {
+      batch.update(notice.reference, {'read': true});
+    }
+    await batch.commit();
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchPendingVerifications({
+    int limit = pageSize,
+  }) => _db
       .collection('student_verifications')
       .where('status', isEqualTo: 'pending')
+      .limit(limit)
       .snapshots();
 
-  Stream<List<UserModel>> watchAdminAccounts() => _db
+  /// Latest reviews of one listing, hidden ones included (admin only).
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchReviews(String stayId) => _db
+      .collection('stays')
+      .doc(stayId)
+      .collection('reviews')
+      .orderBy('date', descending: true)
+      .limit(50)
+      .snapshots();
+
+  /// Ids of the accounts an admin has blocked (admin only).
+  Stream<Map<String, String>> watchBlockedUsers() => _db
+      .collection('blocked_users')
+      .limit(200)
+      .snapshots()
+      .map(
+        (snapshot) => {
+          for (final doc in snapshot.docs)
+            doc.id: doc.data()['reason'] as String? ?? '',
+        },
+      );
+
+  Stream<List<UserModel>> watchAdminAccounts({int limit = pageSize}) => _db
       .collection('users')
       .orderBy('name')
+      .limit(limit)
       .snapshots()
       .map(
         (snapshot) =>
             snapshot.docs.map((doc) => UserModel.fromMap(doc.data())).toList(),
       );
-
-  Future<void> perform(String action, Map<String, Object?> fields) async {
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    if (token == null) {
-      throw const BookingServiceException('Sign in to continue.');
-    }
-    final project = Firebase.app().options.projectId;
-    const region = FirebaseBootstrap.functionsRegion;
-    const host = FirebaseBootstrap.emulatorHost;
-    final uri = host.isEmpty
-        ? Uri.https('$region-$project.cloudfunctions.net', '/bookMe')
-        : Uri(
-            scheme: 'http',
-            host: host,
-            port: 5001,
-            path: '/$project/$region/bookMe',
-          );
-
-    try {
-      final response = await http
-          .post(
-            uri,
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-            body: jsonEncode({
-              'data': {...fields, 'action': action},
-            }),
-          )
-          .timeout(const Duration(seconds: 35));
-
-      final body = jsonDecode(utf8.decode(response.bodyBytes));
-      if (body is Map && body['error'] is Map) {
-        final error = body['error'] as Map;
-        final message = error['status'] == 'INTERNAL' ? null : error['message'];
-        throw BookingServiceException(
-          message is String && message.isNotEmpty
-              ? message
-              : 'BookMe could not complete the request. Try again.',
-        );
-      }
-      if (response.statusCode != 200 ||
-          body is! Map ||
-          !body.containsKey('result')) {
-        throw const BookingServiceException(
-          'BookMe could not complete the request. Try again.',
-        );
-      }
-    } on TimeoutException {
-      throw const BookingServiceException(
-        'The connection timed out. You can safely retry.',
-      );
-    } on FormatException {
-      throw const BookingServiceException(
-        'The BookMe server is unavailable. Try again later.',
-      );
-    } on http.ClientException {
-      throw const BookingServiceException(
-        'Could not connect to BookMe. Check your connection.',
-      );
-    }
-  }
 }
 
 String describeError(Object error) {

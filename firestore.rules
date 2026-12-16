@@ -1,14 +1,71 @@
 rules_version = '2';
 
+// BookMe has no server code: these rules are the backend. Every booking,
+// listing and review write made by the app is a Firestore transaction that
+// must pass the checks below, so a modified client cannot cheat.
+//
+// Business constants that also live in lib/utils/booking_pricing.dart:
+//   service fee 500, student discount 10% (3+ nights), 1-14 nights.
+//
+// Dates are stored as day numbers (days since 1970-01-01, Pakistan calendar,
+// UTC+5). today() below must stay in step with pakistanTodayNumber() in Dart.
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- basics
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
     function owner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
 
     function admin() {
-      return request.auth != null && request.auth.token.get('admin', false) == true
-        && request.auth.token.get('email_verified', false) == true;
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Admins block an account by creating blocked_users/{uid}. Every write that
+    // adds something new (booking, listing, review, request) checks it.
+    function notBlocked() {
+      return !exists(/databases/$(database)/documents/blocked_users/$(request.auth.uid));
+    }
+
+    function today() {
+      return int((request.time.toMillis() + 18000000) / 86400000);
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function stayPath(stayId) {
+      return /databases/$(database)/documents/stays/$(stayId);
+    }
+
+    function bookingPath(code) {
+      return /databases/$(database)/documents/bookings/$(code);
+    }
+
+    function availabilityPath(stayId, roomIndex) {
+      return /databases/$(database)/documents/availability/$(stayId + '_' + string(roomIndex));
+    }
+
+    function shortText(value, max) {
+      return value is string && value.size() > 0 && value.size() <= max;
+    }
+
+    // Throttle: the user document may be touched at most every 20 seconds.
+    function throttleOk() {
+      return !('lastActionAt' in resource.data)
+        || resource.data.lastActionAt <= request.time - duration.value(20, 's');
     }
 
     function profileFieldsValid() {
@@ -17,13 +74,77 @@ service cloud.firestore {
         && profile.phone is string && profile.phone.size() <= 30;
     }
 
+    // ----------------------------------------------------------------- admins
+
+    match /admins/{uid} {
+      allow read: if owner(uid);
+      allow write: if false;
+    }
+
+    // ------------------------------------------------------------------ users
+
+    function userTouchOk() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(['lastActionAt', 'isHost', 'activeBookings'])
+        && (!changed.hasAny(['lastActionAt'])
+          || (request.resource.data.lastActionAt == request.time && throttleOk()))
+        && (!changed.hasAny(['activeBookings'])
+          || (changed.hasAny(['lastActionAt'])
+            && request.resource.data.activeBookings
+              == resource.data.get('activeBookings', 0) + 1
+            && request.resource.data.activeBookings <= 5))
+        && (!changed.hasAny(['isHost']) || request.resource.data.isHost == true);
+    }
+
+    function userVerificationRequestOk(uid) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let requestPath = /databases/$(database)/documents/student_verifications/$(uid);
+      return changed.hasOnly(['studentStatus', 'university'])
+        && request.resource.data.studentStatus == 1
+        && resource.data.studentStatus != 2
+        && existsAfter(requestPath)
+        && getAfter(requestPath).data.status == 'pending'
+        && getAfter(requestPath).data.university == request.resource.data.university;
+    }
+
+    function userVerificationDecisionOk(uid) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let requestPath = /databases/$(database)/documents/student_verifications/$(uid);
+      return admin()
+        && changed.hasOnly(['studentStatus'])
+        && (request.resource.data.studentStatus == 2 || request.resource.data.studentStatus == 3)
+        && getAfter(requestPath).data.status
+          == (request.resource.data.studentStatus == 2 ? 'verified' : 'rejected');
+    }
+
+    // A booking that stops being active (cancelled, no-show, completed) gives
+    // its guest the open-booking slot back. Whoever changed the booking (guest,
+    // host or admin) writes the counter in the same request, naming the
+    // booking in releasedBooking.
+    function userReleaseOk(uid) {
+      let old = resource.data;
+      let next = request.resource.data;
+      let changed = next.diff(old).affectedKeys();
+      let booking = bookingPath(next.releasedBooking);
+      return signedIn()
+        && changed.hasOnly(['activeBookings', 'releasedBooking'])
+        && next.releasedBooking is string && next.releasedBooking.size() > 0
+        && next.activeBookings == old.get('activeBookings', 0) - 1
+        && next.activeBookings >= 0
+        && get(booking).data.userId == uid
+        && get(booking).data.status in ['confirmed', 'checkedIn']
+        && getAfter(booking).data.status in ['cancelled', 'noShow', 'completed'];
+    }
+
     match /users/{uid} {
       allow read: if owner(uid) || admin();
+      allow delete: if owner(uid) && !admin();
       allow create: if owner(uid) && profileFieldsValid()
         && request.resource.data.keys().hasOnly([
           'id', 'name', 'email', 'phone', 'university', 'cnicNumber',
-          'avatarUrl', 'studentStatus', 'isHost'
+          'avatarUrl', 'studentStatus', 'isHost', 'activeBookings'
         ])
+        && request.resource.data.get('activeBookings', 0) == 0
         && request.resource.data.id == uid
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.studentStatus == 0
@@ -31,36 +152,977 @@ service cloud.firestore {
         && request.resource.data.university == ''
         && request.resource.data.cnicNumber == ''
         && request.resource.data.avatarUrl == '';
-      allow update: if owner(uid) && profileFieldsValid()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone']);
+      allow update: if (owner(uid) && profileFieldsValid() && notBlocked()
+          && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone'])
+            || userTouchOk()
+            || userVerificationRequestOk(uid)))
+        || userVerificationDecisionOk(uid)
+        || userReleaseOk(uid);
 
       match /saved/{stayId} {
         allow read, delete: if owner(uid);
-        allow create: if owner(uid) && request.resource.data.keys().hasOnly(['savedAt'])
+        allow create: if owner(uid) && notBlocked()
+          && request.resource.data.keys().hasOnly(['savedAt'])
           && request.resource.data.savedAt == request.time
-          && get(/databases/$(database)/documents/stays/$(stayId)).data.approval == 'published';
+          && get(stayPath(stayId)).data.approval == 'published';
+      }
+
+      // Notifications are written inside the transaction that causes them.
+      // The writer must be a party of the booking / listing / verification
+      // the notification refers to, and so must the recipient.
+      function notificationParty(recipient, ref) {
+        return (ref.type == 'booking'
+            && (recipient == getAfter(bookingPath(ref.id)).data.userId
+              || recipient == getAfter(bookingPath(ref.id)).data.hostId)
+            && (request.auth.uid == getAfter(bookingPath(ref.id)).data.userId
+              || request.auth.uid == getAfter(bookingPath(ref.id)).data.hostId
+              || admin()))
+          || (ref.type == 'stay'
+            && recipient == getAfter(stayPath(ref.id)).data.hostId
+            && (request.auth.uid == recipient || admin()))
+          || (ref.type == 'verification'
+            && recipient == ref.id
+            && (request.auth.uid == recipient || admin()));
       }
 
       match /notifications/{notificationId} {
         allow read: if owner(uid);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['title', 'message', 'read', 'createdAt', 'ref'])
+          && request.resource.data.keys().hasAll(['title', 'message', 'read', 'createdAt', 'ref'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 100
+          && request.resource.data.message is string
+          && request.resource.data.message.size() <= 300
+          && request.resource.data.read == false
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.ref.keys().hasOnly(['type', 'id'])
+          && notificationParty(uid, request.resource.data.ref);
         allow update: if owner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
           && request.resource.data.read == true;
+        allow delete: if owner(uid);
       }
     }
 
+    // ----------------------------------------------------------------- stays
+
+    function photoOk(photos, i) {
+      return i >= photos.size()
+        || photos[i].matches('^(https://[^\\s@]{1,990}|fs:[A-Za-z0-9_-]{1,40})$');
+    }
+
+    // Only what the booking rules rely on is checked per room; the rest is
+    // display text. Kept lean: a rule may evaluate at most 1,000 expressions.
+    function roomValid(room, start) {
+      return room.pricePerNight is int && room.pricePerNight >= start
+        && room.bedsAvailable is int && room.bedsAvailable >= 1
+        && room.guestCapacity is int && room.guestCapacity >= 1;
+    }
+
+    function roomAt(rooms, i, start) {
+      return i >= rooms.size() || roomValid(rooms[i], start);
+    }
+
+    function listingFieldsOk(s, stayId) {
+      return s.id == stayId && s.hostId == request.auth.uid
+        && shortText(s.name, 100)
+        && s.type in ['Hostel', 'Hotel', 'Guest House']
+        && shortText(s.area, 100) && shortText(s.city, 100)
+        && shortText(s.address, 220) && shortText(s.description, 2000)
+        && s.cancellationPolicy == 'Free cancellation before your check-in date.'
+        && s.approval == 'pending' && s.createdAt == request.time
+        && s.rating == 0 && s.reviewCount == 0 && s.ratingSum == 0 && s.reviews == []
+        && s.amenities is list && s.amenities.size() <= 20
+        && s.houseRules is list && s.houseRules.size() <= 20;
+    }
+
+    function listingPhotosOk(photos) {
+      return photos is list && photos.size() >= 1 && photos.size() <= 8
+        && photoOk(photos, 0) && photoOk(photos, 1) && photoOk(photos, 2)
+        && photoOk(photos, 3) && photoOk(photos, 4) && photoOk(photos, 5)
+        && photoOk(photos, 6) && photoOk(photos, 7);
+    }
+
+    // Rooms are saved cheapest first, so startingPricePerNight is rooms[0].
+    function listingRoomsOk(rooms, start) {
+      return rooms is list && rooms.size() >= 1 && rooms.size() <= 10
+        && start is int && start >= 1 && rooms[0].pricePerNight == start
+        && roomAt(rooms, 0, start) && roomAt(rooms, 1, start) && roomAt(rooms, 2, start)
+        && roomAt(rooms, 3, start) && roomAt(rooms, 4, start) && roomAt(rooms, 5, start)
+        && roomAt(rooms, 6, start) && roomAt(rooms, 7, start) && roomAt(rooms, 8, start)
+        && roomAt(rooms, 9, start);
+    }
+
+    function listingCreateOk(stayId) {
+      let s = request.resource.data;
+      let fields = [
+        'id', 'hostId', 'name', 'type', 'area', 'city', 'address', 'description',
+        'photos', 'amenities', 'houseRules', 'rooms', 'approval', 'createdAt',
+        'startingPricePerNight', 'cancellationPolicy', 'rating', 'reviewCount',
+        'ratingSum', 'reviews'
+      ];
+      return verified() && notBlocked()
+        && s.keys().hasOnly(fields) && s.keys().size() == 20
+        && listingFieldsOk(s, stayId)
+        && listingPhotosOk(s.photos)
+        && listingRoomsOk(s.rooms, s.startingPricePerNight)
+        && exists(userPath(request.auth.uid))
+        && getAfter(userPath(request.auth.uid)).data.lastActionAt == request.time;
+    }
+
+    function listingDecisionOk() {
+      let old = resource.data;
+      let next = request.resource.data;
+      return admin()
+        && next.diff(old).affectedKeys().hasOnly(['approval', 'reviewedAt', 'reviewedBy'])
+        && next.reviewedAt == request.time && next.reviewedBy == request.auth.uid
+        && ((old.approval == 'pending' && (next.approval == 'published' || next.approval == 'rejected'))
+          || (old.approval == 'published' && next.approval == 'archived'));
+    }
+
+    // Editing a listing (host). Two kinds of edit, because one rule may only
+    // evaluate 1,000 expressions and ten rooms plus eight photos do not fit:
+    //  * listingInfoEditOk: text, amenities, rules, photos (rooms untouched);
+    //  * listingRoomsEditOk: rooms and price only (everything else untouched).
+    // Rooms keep their position and id because bookings and availability refer
+    // to them by index; beds can only grow; rooms[0] stays the cheapest room.
+    // Changing name, type or address, or adding a room, sends the listing back
+    // to review (approval: 'pending').
+    function listingKeepsOk(old, s) {
+      return owner(old.hostId) && verified() && notBlocked()
+        && old.approval in ['pending', 'published', 'rejected']
+        && s.keys().size() == old.keys().size() && s.keys().hasAll(old.keys())
+        && s.id == old.id && s.hostId == old.hostId && s.createdAt == old.createdAt
+        && s.cancellationPolicy == old.cancellationPolicy
+        && s.rating == old.rating && s.reviewCount == old.reviewCount
+        && s.ratingSum == old.ratingSum && s.reviews == old.reviews
+        && s.get('reviewedAt', null) == old.get('reviewedAt', null)
+        && s.get('reviewedBy', null) == old.get('reviewedBy', null)
+        && (s.approval == old.approval || s.approval == 'pending');
+    }
+
+    function listingInfoEditOk() {
+      let old = resource.data;
+      let s = request.resource.data;
+      return listingKeepsOk(old, s)
+        && s.rooms == old.rooms && s.startingPricePerNight == old.startingPricePerNight
+        && ((s.name == old.name && s.type == old.type && s.address == old.address)
+          || s.approval == 'pending')
+        && shortText(s.name, 100)
+        && s.type in ['Hostel', 'Hotel', 'Guest House']
+        && shortText(s.area, 100) && shortText(s.city, 100)
+        && shortText(s.address, 220) && shortText(s.description, 2000)
+        && s.amenities is list && s.amenities.size() <= 20
+        && s.houseRules is list && s.houseRules.size() <= 20
+        && listingPhotosOk(s.photos)
+        && exists(userPath(request.auth.uid))
+        && getAfter(userPath(request.auth.uid)).data.lastActionAt == request.time;
+    }
+
+    // Written out per position (no helper per room): cheaper to evaluate.
+    function roomsEditOk(oldRooms, rooms, start) {
+      let n = rooms.size();
+      let m = oldRooms.size();
+      return rooms is list && n >= m && n <= 10
+        && start is int && start >= 1 && rooms[0].pricePerNight == start
+        && (0 >= n || (0 < m
+          ? (rooms[0].id == oldRooms[0].id && rooms[0].bedsAvailable >= oldRooms[0].bedsAvailable
+            && rooms[0].pricePerNight is int && rooms[0].pricePerNight >= start)
+          : (rooms[0].pricePerNight is int && rooms[0].pricePerNight >= start
+            && rooms[0].bedsAvailable is int && rooms[0].bedsAvailable >= 1
+            && rooms[0].guestCapacity is int && rooms[0].guestCapacity >= 1)))
+        && (1 >= n || (1 < m
+          ? (rooms[1].id == oldRooms[1].id && rooms[1].bedsAvailable >= oldRooms[1].bedsAvailable
+            && rooms[1].pricePerNight is int && rooms[1].pricePerNight >= start)
+          : (rooms[1].pricePerNight is int && rooms[1].pricePerNight >= start
+            && rooms[1].bedsAvailable is int && rooms[1].bedsAvailable >= 1
+            && rooms[1].guestCapacity is int && rooms[1].guestCapacity >= 1)))
+        && (2 >= n || (2 < m
+          ? (rooms[2].id == oldRooms[2].id && rooms[2].bedsAvailable >= oldRooms[2].bedsAvailable
+            && rooms[2].pricePerNight is int && rooms[2].pricePerNight >= start)
+          : (rooms[2].pricePerNight is int && rooms[2].pricePerNight >= start
+            && rooms[2].bedsAvailable is int && rooms[2].bedsAvailable >= 1
+            && rooms[2].guestCapacity is int && rooms[2].guestCapacity >= 1)))
+        && (3 >= n || (3 < m
+          ? (rooms[3].id == oldRooms[3].id && rooms[3].bedsAvailable >= oldRooms[3].bedsAvailable
+            && rooms[3].pricePerNight is int && rooms[3].pricePerNight >= start)
+          : (rooms[3].pricePerNight is int && rooms[3].pricePerNight >= start
+            && rooms[3].bedsAvailable is int && rooms[3].bedsAvailable >= 1
+            && rooms[3].guestCapacity is int && rooms[3].guestCapacity >= 1)))
+        && (4 >= n || (4 < m
+          ? (rooms[4].id == oldRooms[4].id && rooms[4].bedsAvailable >= oldRooms[4].bedsAvailable
+            && rooms[4].pricePerNight is int && rooms[4].pricePerNight >= start)
+          : (rooms[4].pricePerNight is int && rooms[4].pricePerNight >= start
+            && rooms[4].bedsAvailable is int && rooms[4].bedsAvailable >= 1
+            && rooms[4].guestCapacity is int && rooms[4].guestCapacity >= 1)))
+        && (5 >= n || (5 < m
+          ? (rooms[5].id == oldRooms[5].id && rooms[5].bedsAvailable >= oldRooms[5].bedsAvailable
+            && rooms[5].pricePerNight is int && rooms[5].pricePerNight >= start)
+          : (rooms[5].pricePerNight is int && rooms[5].pricePerNight >= start
+            && rooms[5].bedsAvailable is int && rooms[5].bedsAvailable >= 1
+            && rooms[5].guestCapacity is int && rooms[5].guestCapacity >= 1)))
+        && (6 >= n || (6 < m
+          ? (rooms[6].id == oldRooms[6].id && rooms[6].bedsAvailable >= oldRooms[6].bedsAvailable
+            && rooms[6].pricePerNight is int && rooms[6].pricePerNight >= start)
+          : (rooms[6].pricePerNight is int && rooms[6].pricePerNight >= start
+            && rooms[6].bedsAvailable is int && rooms[6].bedsAvailable >= 1
+            && rooms[6].guestCapacity is int && rooms[6].guestCapacity >= 1)))
+        && (7 >= n || (7 < m
+          ? (rooms[7].id == oldRooms[7].id && rooms[7].bedsAvailable >= oldRooms[7].bedsAvailable
+            && rooms[7].pricePerNight is int && rooms[7].pricePerNight >= start)
+          : (rooms[7].pricePerNight is int && rooms[7].pricePerNight >= start
+            && rooms[7].bedsAvailable is int && rooms[7].bedsAvailable >= 1
+            && rooms[7].guestCapacity is int && rooms[7].guestCapacity >= 1)))
+        && (8 >= n || (8 < m
+          ? (rooms[8].id == oldRooms[8].id && rooms[8].bedsAvailable >= oldRooms[8].bedsAvailable
+            && rooms[8].pricePerNight is int && rooms[8].pricePerNight >= start)
+          : (rooms[8].pricePerNight is int && rooms[8].pricePerNight >= start
+            && rooms[8].bedsAvailable is int && rooms[8].bedsAvailable >= 1
+            && rooms[8].guestCapacity is int && rooms[8].guestCapacity >= 1)))
+        && (9 >= n || (9 < m
+          ? (rooms[9].id == oldRooms[9].id && rooms[9].bedsAvailable >= oldRooms[9].bedsAvailable
+            && rooms[9].pricePerNight is int && rooms[9].pricePerNight >= start)
+          : (rooms[9].pricePerNight is int && rooms[9].pricePerNight >= start
+            && rooms[9].bedsAvailable is int && rooms[9].bedsAvailable >= 1
+            && rooms[9].guestCapacity is int && rooms[9].guestCapacity >= 1)));
+    }
+
+    function listingRoomsEditOk() {
+      let old = resource.data;
+      let s = request.resource.data;
+      return listingKeepsOk(old, s)
+        && s.name == old.name && s.type == old.type && s.area == old.area
+        && s.city == old.city && s.address == old.address
+        && s.description == old.description && s.amenities == old.amenities
+        && s.houseRules == old.houseRules && s.photos == old.photos
+        && (s.rooms.size() == old.rooms.size() || s.approval == 'pending')
+        && roomsEditOk(old.rooms, s.rooms, s.startingPricePerNight);
+    }
+
+    // A host may archive their own listing (also used when deleting an account).
+    function listingHostArchiveOk() {
+      let old = resource.data;
+      let next = request.resource.data;
+      return owner(old.hostId)
+        && next.approval == 'archived'
+        && old.approval in ['pending', 'published', 'rejected']
+        && next.diff(old).affectedKeys().hasOnly(['approval']);
+    }
+
+    // The average must equal sum / count. It is compared as rating * count ==
+    // sum within a tiny tolerance, so the check does not depend on how the
+    // rules language divides or rounds.
+    function ratingOk(rating, count, sum) {
+      return count == 0
+        ? rating == 0 && sum == 0
+        : rating * count - sum < 0.0001 && sum - rating * count < 0.0001;
+    }
+
+    // A review updates the stay's rating figures in the same transaction that
+    // creates the review document and marks the booking as reviewed.
+    function listingReviewOk(stayId) {
+      let old = resource.data;
+      let next = request.resource.data;
+      let entry = next.reviews[0];
+      let reviewRef = /databases/$(database)/documents/stays/$(stayId)/reviews/$(entry.id);
+      let oldCount = old.get('reviewCount', 0);
+      let oldSum = old.get('ratingSum', int(old.get('rating', 0) * oldCount));
+      let oldReviews = old.get('reviews', []);
+      let size = oldReviews.size() >= 12 ? 12 : oldReviews.size() + 1;
+      return next.diff(old).affectedKeys().hasOnly(['reviewCount', 'ratingSum', 'rating', 'reviews'])
+        && existsAfter(reviewRef) && getAfter(reviewRef).data == entry
+        && getAfter(bookingPath(entry.id)).data.reviewSubmitted == true
+        && getAfter(bookingPath(entry.id)).data.userId == request.auth.uid
+        && getAfter(bookingPath(entry.id)).data.stay.id == stayId
+        && next.reviewCount == oldCount + 1
+        && next.ratingSum == oldSum + entry.rating
+        && ratingOk(next.rating, next.reviewCount, next.ratingSum)
+        && next.reviews.size() == size
+        && (size == 1 || next.reviews[1:size] == oldReviews[0:size - 1]);
+    }
+
+    // An admin hides or restores one review. In the same request the review
+    // document's "hidden" flag flips, the stay's rating figures move by exactly
+    // that review's rating (a hidden review does not count), and the copy of
+    // the review in the stay's "reviews" list gets the same flag.
+    function reviewSlotOk(oldList, nextList, j, code, target) {
+      return j >= oldList.size() || nextList[j] == oldList[j]
+        || (oldList[j].id == code
+          && nextList[j].diff(oldList[j]).affectedKeys().hasOnly(['hidden'])
+          && nextList[j].hidden == target);
+    }
+
+    function reviewListOk(oldList, nextList, code, target) {
+      return nextList.size() == oldList.size()
+        && reviewSlotOk(oldList, nextList, 0, code, target)
+        && reviewSlotOk(oldList, nextList, 1, code, target)
+        && reviewSlotOk(oldList, nextList, 2, code, target)
+        && reviewSlotOk(oldList, nextList, 3, code, target)
+        && reviewSlotOk(oldList, nextList, 4, code, target)
+        && reviewSlotOk(oldList, nextList, 5, code, target)
+        && reviewSlotOk(oldList, nextList, 6, code, target)
+        && reviewSlotOk(oldList, nextList, 7, code, target)
+        && reviewSlotOk(oldList, nextList, 8, code, target)
+        && reviewSlotOk(oldList, nextList, 9, code, target)
+        && reviewSlotOk(oldList, nextList, 10, code, target)
+        && reviewSlotOk(oldList, nextList, 11, code, target);
+    }
+
+    function listingModerationOk(stayId) {
+      let old = resource.data;
+      let next = request.resource.data;
+      let code = next.get('moderatedReview', '');
+      let before = get(/databases/$(database)/documents/stays/$(stayId)/reviews/$(code)).data;
+      let after = getAfter(/databases/$(database)/documents/stays/$(stayId)/reviews/$(code)).data;
+      let target = after.hidden;
+      let delta = target ? -1 : 1;
+      let oldCount = old.get('reviewCount', 0);
+      return admin() && code is string && code.size() > 0 && code.size() <= 100
+        && next.diff(old).affectedKeys().hasOnly(
+          ['reviewCount', 'ratingSum', 'rating', 'reviews', 'moderatedReview'])
+        && before.hidden is bool && target is bool && before.hidden != target
+        && after.diff(before).affectedKeys().hasOnly(['hidden'])
+        && before.rating is int
+        && next.reviewCount == oldCount + delta && next.reviewCount >= 0
+        && next.ratingSum == old.get('ratingSum', 0) + delta * before.rating
+        && ratingOk(next.rating, next.reviewCount, next.ratingSum)
+        && reviewListOk(old.get('reviews', []), next.reviews, code, target);
+    }
+
     match /stays/{stayId} {
-      allow read: if admin() || resource.data.get('approval', '') == 'published'
+      // A missing document is readable (by a signed-in user) so that the listing
+      // transaction can check that its new id is free; resource is null then.
+      allow read: if (signedIn() && resource == null) || admin()
+        || resource.data.get('approval', '') == 'published'
         || owner(resource.data.get('hostId', ''));
+      allow create: if listingCreateOk(stayId);
+      allow update: if (request.resource.data.keys().hasAny(['moderatedReview'])
+          && listingModerationOk(stayId))
+        || listingDecisionOk() || listingHostArchiveOk()
+        || listingRoomsEditOk() || listingInfoEditOk()
+        || (signedIn() && listingReviewOk(stayId));
+
+      match /reviews/{code} {
+        allow read: if signedIn();
+        allow create: if signedIn() && notBlocked()
+          && request.resource.data.keys().hasOnly(
+            ['id', 'userId', 'userName', 'rating', 'comment', 'date', 'hidden'])
+          && request.resource.data.keys().hasAll(
+            ['id', 'userId', 'userName', 'rating', 'comment', 'date', 'hidden'])
+          && request.resource.data.id == code
+          && request.resource.data.userId == request.auth.uid
+          && shortText(request.resource.data.userName, 100)
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && shortText(request.resource.data.comment, 1000)
+          && request.resource.data.date is string
+          && request.resource.data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+          && request.resource.data.hidden == false
+          && get(bookingPath(code)).data.userId == request.auth.uid
+          && get(bookingPath(code)).data.status == 'completed'
+          && get(bookingPath(code)).data.stay.id == stayId
+          && get(bookingPath(code)).data.get('reviewSubmitted', false) == false;
+        // Moderation: only an admin, only the hidden flag, and only together
+        // with the matching change of the stay's rating figures.
+        allow update: if admin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
+          && request.resource.data.hidden is bool
+          && request.resource.data.hidden != resource.data.hidden
+          && getAfter(stayPath(stayId)).data.get('moderatedReview', '') == code
+          && getAfter(stayPath(stayId)).data.reviewCount
+            == get(stayPath(stayId)).data.reviewCount
+              + (request.resource.data.hidden ? -1 : 1);
+      }
+    }
+
+    // ---------------------------------------------------------------- photos
+    //
+    // stay_photos/{photoId}: a photo stored in Firestore (free plan, no Cloud
+    // Storage). It is created in the same request that adds "fs:{photoId}" to
+    // the stay's photos list (so a stay has at most 8) and deleted in the
+    // request that removes it, or when the listing is archived.
+
+    function photoPath(photoId) {
+      return /databases/$(database)/documents/stay_photos/$(photoId);
+    }
+
+    match /stay_photos/{photoId} {
+      allow get: if owner(resource.data.hostId) || admin()
+        || get(stayPath(resource.data.stayId)).data.approval == 'published';
+      allow list: if owner(resource.data.hostId) || admin();
+      allow create: if signedIn() && verified() && notBlocked()
+        && request.resource.data.keys().hasOnly(
+          ['hostId', 'stayId', 'data', 'contentType', 'width', 'height', 'createdAt'])
+        && request.resource.data.keys().size() == 7
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() > 0
+        && request.resource.data.data.size() <= 200000
+        && request.resource.data.contentType in ['image/jpeg', 'image/webp']
+        && request.resource.data.width is int
+        && request.resource.data.width >= 1 && request.resource.data.width <= 1280
+        && request.resource.data.height is int
+        && request.resource.data.height >= 1 && request.resource.data.height <= 1280
+        && request.resource.data.createdAt == request.time
+        && getAfter(stayPath(request.resource.data.stayId)).data.hostId == request.auth.uid
+        && ('fs:' + photoId) in getAfter(stayPath(request.resource.data.stayId)).data.photos;
+      allow delete: if owner(resource.data.hostId)
+        && (!(('fs:' + photoId) in getAfter(stayPath(resource.data.stayId)).data.photos)
+          || getAfter(stayPath(resource.data.stayId)).data.approval == 'archived');
+    }
+
+    // ---------------------------------------------------------- availability
+    //
+    // availability/{stayId}_{roomIndex} = {stayId, roomIndex, booked: {day: n},
+    // blocked: {day: n}, lastBooking, updatedAt}. Keys are day numbers as
+    // strings. The day-by-day arithmetic is checked here, not in the booking
+    // rules, because a rule may evaluate at most 1,000 expressions and the
+    // availability document has its own budget. A write is accepted only when
+    // the booking named by lastBooking was created or changed in the same
+    // request, and every night moved by exactly +1 / -1. The booking rules in
+    // turn require that this document was written (availabilityWritten).
+
+    function availabilityBefore() {
+      return resource == null ? {'booked': {}, 'blocked': {}} : resource.data;
+    }
+
+    // Reserve: each new night gets +1 and still fits the room.
+    function oneMore(bookedBefore, bookedAfter, blocked, key, beds) {
+      let count = bookedAfter.get(key, 0);
+      return count == bookedBefore.get(key, 0) + 1 && count + blocked.get(key, 0) <= beds;
+    }
+
+    // Cancel / no-show / reschedule: each released night gets -1.
+    function oneLess(bookedBefore, bookedAfter, key) {
+      return bookedBefore.get(key, 0) >= 1
+        && bookedAfter.get(key, 0) == bookedBefore.get(key, 0) - 1;
+    }
+
+    // r: the old range [oldStart, oldStart + oldNights) becomes the new range
+    // [newStart, newStart + newNights). Nights in both ranges stay unchanged.
+    function moveRange(oldStart, oldNights, newStart, newNights, beds) {
+      return {
+        'oldStart': oldStart, 'oldNights': oldNights,
+        'newStart': newStart, 'newNights': newNights, 'beds': beds
+      };
+    }
+
+    function moveNewDayOk(bookedBefore, bookedAfter, blocked, j, r) {
+      return j >= r.newNights
+        || (r.oldStart <= r.newStart + j && r.newStart + j < r.oldStart + r.oldNights)
+        || oneMore(bookedBefore, bookedAfter, blocked, string(r.newStart + j), r.beds);
+    }
+
+    function changedDays(r) {
+      let low = r.oldStart > r.newStart ? r.oldStart : r.newStart;
+      let high = r.oldStart + r.oldNights < r.newStart + r.newNights
+        ? r.oldStart + r.oldNights : r.newStart + r.newNights;
+      let overlap = (high <= low) ? 0 : high - low;
+      return r.oldNights + r.newNights - 2 * overlap;
+    }
+
+    function moveAvailabilityOk(before, after, r) {
+      let bookedBefore = before.booked;
+      let bookedAfter = after.booked;
+      let blocked = after.blocked;
+      return blocked == before.blocked
+        && bookedAfter.diff(bookedBefore).affectedKeys().size() == changedDays(r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 0, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 1, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 2, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 3, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 4, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 5, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 6, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 7, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 8, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 9, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 10, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 11, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 12, r)
+        && moveNewDayOk(bookedBefore, bookedAfter, blocked, 13, r);
+    }
+
+    // Reserve: lean version of the move check for a brand-new booking.
+    function addDayOk(bookedBefore, bookedAfter, blocked, start, j, nights, beds) {
+      return j >= nights
+        || oneMore(bookedBefore, bookedAfter, blocked, string(start + j), beds);
+    }
+
+    function reserveAvailabilityOk(before, after, start, nights, beds) {
+      let bookedBefore = before.booked;
+      let bookedAfter = after.booked;
+      let blocked = after.blocked;
+      return blocked == before.blocked
+        && bookedAfter.diff(bookedBefore).affectedKeys().size() == nights
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 0, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 1, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 2, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 3, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 4, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 5, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 6, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 7, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 8, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 9, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 10, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 11, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 12, nights, beds)
+        && addDayOk(bookedBefore, bookedAfter, blocked, start, 13, nights, beds);
+    }
+
+    // Cancel / no-show: lean version for a booking that releases its nights.
+    // Only nights that are still ahead (day >= today) are released; nights
+    // already past are left alone (they are pruned later, see pruneWriteOk).
+    function releaseDayOk(bookedBefore, bookedAfter, start, j, nights, now) {
+      return j >= nights || start + j < now
+        || oneLess(bookedBefore, bookedAfter, string(start + j));
+    }
+
+    function releaseAvailabilityOk(before, after, start, nights) {
+      let bookedBefore = before.booked;
+      let bookedAfter = after.booked;
+      let now = today();
+      let ahead = start + nights - now;
+      let count = ahead >= nights ? nights : (ahead > 0 ? ahead : 0);
+      return after.blocked == before.blocked
+        && bookedAfter.diff(bookedBefore).affectedKeys().size() == count
+        && releaseDayOk(bookedBefore, bookedAfter, start, 0, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 1, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 2, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 3, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 4, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 5, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 6, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 7, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 8, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 9, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 10, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 11, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 12, nights, now)
+        && releaseDayOk(bookedBefore, bookedAfter, start, 13, nights, now);
+    }
+
+    // Which kind of change this request makes to the booking named by
+    // lastBooking: created (reserve), left confirmed with other dates
+    // (reschedule) or stopped being confirmed (cancel / no-show).
+    function availabilityMoveOk(before, next, code, stay) {
+      let booking = getAfter(bookingPath(next.lastBooking)).data;
+      let beds = stay.rooms[next.roomIndex].bedsAvailable;
+      return !exists(bookingPath(code))
+        ? (booking.status == 'confirmed'
+          && reserveAvailabilityOk(before, next, booking.checkInDay, booking.nights, beds))
+        : (booking.status != 'confirmed'
+          ? releaseAvailabilityOk(before, next, get(bookingPath(code)).data.checkInDay,
+              get(bookingPath(code)).data.nights)
+          : moveAvailabilityOk(before, next, moveRange(
+              get(bookingPath(code)).data.checkInDay, get(bookingPath(code)).data.nights,
+              booking.checkInDay, booking.nights, beds)));
+    }
+
+    // Host blocks (or unblocks) dates on one room: blocked[day] = units taken
+    // out of sale. The request names the range it touches (blockFrom,
+    // blockNights <= 14); only days inside it may change, only future days,
+    // and booked + blocked may never exceed the beds. booked is untouched.
+    function blockDayOk(blocked, booked, start, j, nights, beds) {
+      let key = string(start + j);
+      let value = blocked.get(key, 0);
+      return j >= nights
+        || (value is int && value >= 0 && value + booked.get(key, 0) <= beds);
+    }
+
+    function blockWriteOk(documentId) {
+      let next = request.resource.data;
+      let before = availabilityBefore();
+      let stay = get(stayPath(next.stayId)).data;
+      let start = next.blockFrom;
+      let nights = next.blockNights;
+      let blocked = next.blocked;
+      let booked = next.booked;
+      let beds = stay.rooms[next.roomIndex].bedsAvailable;
+      let changed = blocked.diff(before.blocked).affectedKeys();
+      return next.keys().hasOnly([
+          'stayId', 'roomIndex', 'booked', 'blocked', 'lastBooking', 'updatedAt',
+          'blockFrom', 'blockNights'])
+        && next.keys().hasAll([
+          'stayId', 'roomIndex', 'booked', 'blocked', 'updatedAt', 'blockFrom', 'blockNights'])
+        && next.updatedAt == request.time
+        && next.roomIndex is int && next.roomIndex >= 0 && next.roomIndex < stay.rooms.size()
+        && documentId == next.stayId + '_' + string(next.roomIndex)
+        && (resource == null
+          || (resource.data.stayId == next.stayId && resource.data.roomIndex == next.roomIndex))
+        && owner(stay.hostId) && notBlocked() && stay.approval != 'archived'
+        && next.booked == before.booked
+        && next.get('lastBooking', '') == before.get('lastBooking', '')
+        && start is int && start >= today() && start <= today() + 365
+        && nights is int && nights >= 1 && nights <= 14
+        && changed.hasOnly([
+          string(start), string(start + 1), string(start + 2), string(start + 3),
+          string(start + 4), string(start + 5), string(start + 6), string(start + 7),
+          string(start + 8), string(start + 9), string(start + 10), string(start + 11),
+          string(start + 12), string(start + 13)])
+        && changed.size() <= nights
+        && blockDayOk(blocked, booked, start, 0, nights, beds)
+        && blockDayOk(blocked, booked, start, 1, nights, beds)
+        && blockDayOk(blocked, booked, start, 2, nights, beds)
+        && blockDayOk(blocked, booked, start, 3, nights, beds)
+        && blockDayOk(blocked, booked, start, 4, nights, beds)
+        && blockDayOk(blocked, booked, start, 5, nights, beds)
+        && blockDayOk(blocked, booked, start, 6, nights, beds)
+        && blockDayOk(blocked, booked, start, 7, nights, beds)
+        && blockDayOk(blocked, booked, start, 8, nights, beds)
+        && blockDayOk(blocked, booked, start, 9, nights, beds)
+        && blockDayOk(blocked, booked, start, 10, nights, beds)
+        && blockDayOk(blocked, booked, start, 11, nights, beds)
+        && blockDayOk(blocked, booked, start, 12, nights, beds)
+        && blockDayOk(blocked, booked, start, 13, nights, beds);
+    }
+
+    // Housekeeping: anyone signed in may delete day keys that are already
+    // past (day < today) from booked and blocked, at most 14 days per write,
+    // so an availability document never grows. Nothing else may change.
+    // Inside the declared range (j < count) the key must be gone afterwards;
+    // beyond it nothing may be removed (the key list below covers 14 days).
+    function pruneDayOk(next, before, from, j, count) {
+      let key = string(from + j);
+      return j >= count
+        ? ((!(key in before.booked) || key in next.booked)
+          && (!(key in before.blocked) || key in next.blocked))
+        : (!(key in next.booked) && !(key in next.blocked));
+    }
+
+    function prunedKeysOk(next, before, from, count) {
+      let keys = [string(from + 0), string(from + 1), string(from + 2), string(from + 3), string(from + 4), string(from + 5), string(from + 6), string(from + 7), string(from + 8), string(from + 9), string(from + 10), string(from + 11), string(from + 12), string(from + 13)];
+      let b = next.booked.diff(before.booked);
+      let k = next.blocked.diff(before.blocked);
+      return b.addedKeys().size() == 0 && b.changedKeys().size() == 0
+        && k.addedKeys().size() == 0 && k.changedKeys().size() == 0
+        && b.removedKeys().hasOnly(keys) && k.removedKeys().hasOnly(keys);
+    }
+
+    function pruneWriteOk(documentId) {
+      let next = request.resource.data;
+      let before = availabilityBefore();
+      let from = next.pruneFrom;
+      let count = next.pruneNights;
+      return resource != null
+        && next.keys().hasOnly([
+          'stayId', 'roomIndex', 'booked', 'blocked', 'lastBooking', 'updatedAt',
+          'pruneFrom', 'pruneNights'])
+        && next.keys().hasAll([
+          'stayId', 'roomIndex', 'booked', 'blocked', 'updatedAt', 'pruneFrom', 'pruneNights'])
+        && next.updatedAt == request.time
+        && resource.data.stayId == next.stayId && resource.data.roomIndex == next.roomIndex
+        && documentId == next.stayId + '_' + string(next.roomIndex)
+        && next.get('lastBooking', '') == before.get('lastBooking', '')
+        && from is int && count is int && count >= 1 && count <= 14
+        && from + count <= today()
+        && prunedKeysOk(next, before, from, count)
+        && pruneDayOk(next, before, from, 0, count)
+        && pruneDayOk(next, before, from, 1, count)
+        && pruneDayOk(next, before, from, 2, count)
+        && pruneDayOk(next, before, from, 3, count)
+        && pruneDayOk(next, before, from, 4, count)
+        && pruneDayOk(next, before, from, 5, count)
+        && pruneDayOk(next, before, from, 6, count)
+        && pruneDayOk(next, before, from, 7, count)
+        && pruneDayOk(next, before, from, 8, count)
+        && pruneDayOk(next, before, from, 9, count)
+        && pruneDayOk(next, before, from, 10, count)
+        && pruneDayOk(next, before, from, 11, count)
+        && pruneDayOk(next, before, from, 12, count)
+        && pruneDayOk(next, before, from, 13, count);
+    }
+
+    function availabilityWriteOk(documentId) {
+      return request.resource.data.keys().hasAny(['blockFrom'])
+        ? blockWriteOk(documentId)
+        : (request.resource.data.keys().hasAny(['pruneFrom'])
+          ? pruneWriteOk(documentId)
+          : bookingAvailabilityOk(documentId));
+    }
+
+    function bookingAvailabilityOk(documentId) {
+      let next = request.resource.data;
+      let booking = getAfter(bookingPath(next.lastBooking)).data;
+      return next.keys().hasOnly(
+          ['stayId', 'roomIndex', 'booked', 'blocked', 'lastBooking', 'updatedAt'])
+        && next.keys().hasAll(
+          ['stayId', 'roomIndex', 'booked', 'blocked', 'lastBooking', 'updatedAt'])
+        && next.updatedAt == request.time
+        && documentId == next.stayId + '_' + string(next.roomIndex)
+        && (resource == null
+          || (resource.data.stayId == next.stayId && resource.data.roomIndex == next.roomIndex))
+        && booking.updatedAt == request.time
+        && booking.stay.id == next.stayId && booking.roomIndex == next.roomIndex
+        && availabilityMoveOk(availabilityBefore(), next, next.lastBooking,
+          get(stayPath(next.stayId)).data);
+    }
+
+    match /availability/{documentId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && availabilityWriteOk(documentId);
+    }
+
+    // Booking rules call this: the availability document of the room must be
+    // written in the same request on behalf of this booking.
+    function availabilityWritten(stayId, roomIndex, code) {
+      let path = availabilityPath(stayId, roomIndex);
+      return getAfter(path).data.lastBooking == code
+        && getAfter(path).data.updatedAt == request.time;
+    }
+
+    // -------------------------------------------------------------- bookings
+
+    function datesValid(b) {
+      return b.checkIn is string && b.checkIn.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && b.checkOut is string && b.checkOut.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && b.nights is int && b.nights >= 1 && b.nights <= 14
+        && b.checkInDay is int
+        && b.checkInDay >= today() && b.checkInDay <= today() + 365;
+    }
+
+    function priceOk(b, pricePerNight, studentStatus) {
+      let subtotal = pricePerNight * b.nights;
+      let discount = (studentStatus == 2 && b.nights >= 3) ? int(subtotal / 10) : 0;
+      return b.roomSubtotal == subtotal
+        && b.serviceFee == 500
+        && b.studentDiscount == discount
+        && b.promoDiscount == 0
+        && b.totalAmount == subtotal + 500 - discount;
+    }
+
+    function reserveShapeOk(b, code) {
+      let fields = [
+        'bookingCode', 'userId', 'hostId', 'stay', 'roomIndex', 'room', 'checkIn',
+        'checkOut', 'checkInDay', 'nights', 'guestCount', 'guestName', 'guestPhone',
+        'roomSubtotal', 'serviceFee', 'studentDiscount', 'promoDiscount',
+        'totalAmount', 'status', 'bookingDate', 'paymentMethod', 'paymentStatus',
+        'updatedAt', 'reviewSubmitted'
+      ];
+      return b.keys().hasOnly(fields)
+        && b.bookingCode == code
+        && b.userId == request.auth.uid
+        && b.status == 'confirmed'
+        && b.paymentMethod == 'Pay at property'
+        && b.paymentStatus == 'dueAtProperty'
+        && b.bookingDate == request.time && b.updatedAt == request.time
+        && b.reviewSubmitted == false
+        && shortText(b.guestName, 100)
+        && b.guestPhone is string && b.guestPhone.matches('^\\+?[0-9 ()-]{7,30}$')
+        && b.roomIndex is int && b.roomIndex >= 0
+        && b.guestCount is int && b.guestCount >= 1
+        && b.stay.keys().hasOnly([
+          'id', 'hostId', 'name', 'type', 'area', 'city', 'address', 'photos',
+          'cancellationPolicy', 'startingPricePerNight'
+        ])
+        && datesValid(b);
+    }
+
+    function reserveStayOk(b, stay) {
+      return stay.approval == 'published'
+        && stay.hostId != request.auth.uid
+        && b.hostId == stay.hostId
+        && b.stay.hostId == stay.hostId && b.stay.name == stay.name
+        && b.roomIndex < stay.rooms.size()
+        && b.room == stay.rooms[b.roomIndex]
+        && b.guestCount <= stay.rooms[b.roomIndex].guestCapacity;
+    }
+
+    function reserveOk(code) {
+      let b = request.resource.data;
+      let stay = get(stayPath(b.stay.id)).data;
+      let profile = get(userPath(request.auth.uid)).data;
+      return verified() && notBlocked()
+        && reserveShapeOk(b, code)
+        && reserveStayOk(b, stay)
+        && priceOk(b, stay.rooms[b.roomIndex].pricePerNight, profile.studentStatus)
+        && getAfter(userPath(request.auth.uid)).data.lastActionAt == request.time
+        && getAfter(userPath(request.auth.uid)).data.activeBookings
+          == profile.get('activeBookings', 0) + 1
+        && getAfter(userPath(request.auth.uid)).data.activeBookings <= 5
+        && availabilityWritten(b.stay.id, b.roomIndex, code);
+    }
+
+    function cancelOk(code) {
+      let old = resource.data;
+      let next = request.resource.data;
+      let changed = next.diff(old).affectedKeys();
+      return old.status == 'confirmed'
+        && next.status == 'cancelled' && next.paymentStatus == 'cancelled'
+        && changed.hasOnly(['status', 'paymentStatus', 'updatedAt', 'cancelReason'])
+        && next.updatedAt == request.time
+        && ((owner(old.userId) && today() < old.checkInDay && !changed.hasAny(['cancelReason']))
+          || (owner(old.hostId)
+            && next.get('cancelReason', '') is string
+            && next.get('cancelReason', '').size() >= 1
+            && next.get('cancelReason', '').size() <= 300)
+          || admin())
+        && availabilityWritten(old.stay.id, old.roomIndex, code);
+    }
+
+    function noShowOk(code) {
+      let old = resource.data;
+      let next = request.resource.data;
+      return (owner(old.hostId) || admin())
+        && old.status == 'confirmed' && next.status == 'noShow'
+        && next.diff(old).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && next.updatedAt == request.time
+        && today() > old.checkInDay
+        && availabilityWritten(old.stay.id, old.roomIndex, code);
+    }
+
+    // Reschedule, old nights: every old night that is not part of the new
+    // range must drop by exactly 1. (The new nights and the total number of
+    // changed days are checked by the availability rule.)
+    function oldNightOk(bookedBefore, bookedAfter, j, oldStart, oldNights, newStart, newEnd) {
+      return j >= oldNights
+        || (newStart <= oldStart + j && oldStart + j < newEnd)
+        || oneLess(bookedBefore, bookedAfter, string(oldStart + j));
+    }
+
+    function oldNightsReleasedOk(old, next) {
+      let path = availabilityPath(old.stay.id, old.roomIndex);
+      let bookedBefore = get(path).data.booked;
+      let bookedAfter = getAfter(path).data.booked;
+      let oldStart = old.checkInDay;
+      let oldNights = old.nights;
+      let newStart = next.checkInDay;
+      let newEnd = next.checkInDay + next.nights;
+      return true
+        && oldNightOk(bookedBefore, bookedAfter, 0, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 1, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 2, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 3, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 4, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 5, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 6, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 7, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 8, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 9, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 10, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 11, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 12, oldStart, oldNights, newStart, newEnd)
+        && oldNightOk(bookedBefore, bookedAfter, 13, oldStart, oldNights, newStart, newEnd);
+    }
+
+    function rescheduleOk(code) {
+      let old = resource.data;
+      let next = request.resource.data;
+      let stay = get(stayPath(old.stay.id)).data;
+      return owner(old.userId) && notBlocked()
+        && old.status == 'confirmed' && next.status == 'confirmed'
+        && today() < old.checkInDay
+        && old.nights <= 7 && next.nights <= 7
+        && next.diff(old).affectedKeys().hasOnly([
+          'checkIn', 'checkOut', 'checkInDay', 'nights', 'roomSubtotal',
+          'studentDiscount', 'totalAmount', 'updatedAt'
+        ])
+        && next.updatedAt == request.time
+        && datesValid(next)
+        && stay.approval == 'published'
+        && priceOk(next, old.room.pricePerNight, get(userPath(old.userId)).data.studentStatus)
+        && oldNightsReleasedOk(old, next)
+        && availabilityWritten(old.stay.id, old.roomIndex, code);
+    }
+
+    function stayStatusOk() {
+      let old = resource.data;
+      let next = request.resource.data;
+      return (owner(old.hostId) || admin())
+        && next.diff(old).affectedKeys().hasOnly(['status'])
+        && ((old.status == 'confirmed' && next.status == 'checkedIn'
+            && today() >= old.checkInDay && today() < old.checkInDay + old.nights)
+          || (old.status == 'checkedIn' && next.status == 'completed'
+            && today() >= old.checkInDay + old.nights
+            && old.paymentStatus == 'paidAtProperty'));
+    }
+
+    function paymentOk() {
+      let old = resource.data;
+      let next = request.resource.data;
+      return (owner(old.hostId) || admin())
+        && next.diff(old).affectedKeys().hasOnly(['paymentStatus', 'paidAt', 'paidRecordedBy'])
+        && old.status == 'checkedIn' && old.paymentStatus == 'dueAtProperty'
+        && next.paymentStatus == 'paidAtProperty'
+        && next.paidAt == request.time
+        && next.paidRecordedBy == request.auth.uid;
+    }
+
+    function reviewMarkOk(code) {
+      let old = resource.data;
+      let next = request.resource.data;
+      return owner(old.userId)
+        && old.status == 'completed'
+        && old.get('reviewSubmitted', false) == false
+        && next.diff(old).affectedKeys().hasOnly(['reviewSubmitted'])
+        && next.reviewSubmitted == true
+        && existsAfter(/databases/$(database)/documents/stays/$(old.stay.id)/reviews/$(code));
+    }
+
+    // Account deletion: the guest blanks their name and phone on old bookings.
+    function anonymiseOk() {
+      let old = resource.data;
+      let next = request.resource.data;
+      return owner(old.userId)
+        && next.diff(old).affectedKeys().hasOnly(['guestName', 'guestPhone'])
+        && next.guestName == 'Deleted user' && next.guestPhone == '';
     }
 
     match /bookings/{bookingId} {
-      allow read: if admin() || owner(resource.data.userId)
-        || owner(resource.data.get('hostId', ''));
+      allow read: if signedIn()
+        && (resource == null || admin() || owner(resource.data.userId)
+          || owner(resource.data.get('hostId', '')));
+      allow create: if signedIn() && reserveOk(bookingId);
+      allow update: if signedIn()
+        && (cancelOk(bookingId) || noShowOk(bookingId) || rescheduleOk(bookingId)
+          || stayStatusOk() || paymentOk() || reviewMarkOk(bookingId) || anonymiseOk());
     }
+
+    // ---------------------------------------------------------- blocked users
+
+    match /blocked_users/{uid} {
+      allow read: if owner(uid) || admin();
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['blockedBy', 'blockedAt', 'reason'])
+        && request.resource.data.keys().hasAll(['blockedBy', 'blockedAt'])
+        && request.resource.data.blockedBy == request.auth.uid
+        && request.resource.data.blockedAt == request.time
+        && request.resource.data.get('reason', '') is string
+        && request.resource.data.get('reason', '').size() <= 200
+        && uid != request.auth.uid;
+      allow delete: if admin();
+      allow update: if false;
+    }
+
+    // ---------------------------------------------------- student verification
 
     match /student_verifications/{uid} {
       allow read: if owner(uid) || admin();
+      allow delete: if owner(uid);
+      allow create, update: if owner(uid) && verified() && notBlocked()
+        && request.resource.data.keys().hasOnly(
+          ['userId', 'university', 'idNumber', 'studentEmail', 'name', 'status', 'submittedAt'])
+        && request.resource.data.keys().hasAll(
+          ['userId', 'university', 'idNumber', 'studentEmail', 'name', 'status', 'submittedAt'])
+        && request.resource.data.userId == uid
+        && shortText(request.resource.data.university, 160)
+        && shortText(request.resource.data.idNumber, 100)
+        && shortText(request.resource.data.studentEmail, 180)
+        && request.resource.data.studentEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && request.resource.data.name == get(userPath(uid)).data.name
+        && request.resource.data.status == 'pending'
+        && request.resource.data.submittedAt == request.time
+        && get(userPath(uid)).data.studentStatus != 2
+        && (resource == null || resource.data.status != 'pending');
+      allow update: if admin()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && (request.resource.data.status == 'verified' || request.resource.data.status == 'rejected')
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
     }
   }
 }

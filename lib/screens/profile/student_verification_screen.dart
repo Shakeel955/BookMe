@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
-import '../../services/database_service.dart';
+import '../../services/admin_repository.dart';
 import '../../widgets/data_panel.dart';
 
 String studentStatusLabel(StudentVerificationStatus status) => switch (status) {
@@ -39,11 +39,11 @@ class _StudentVerificationScreenState extends State<StudentVerificationScreen> {
     if (_busy || !_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      await DatabaseService().perform('submitVerification', {
-        'university': _university.text.trim(),
-        'studentEmail': _email.text.trim(),
-        'idNumber': _studentId.text.trim(),
-      });
+      await VerificationRepository().submitVerification(
+        university: _university.text,
+        studentEmail: _email.text,
+        idNumber: _studentId.text,
+      );
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (mounted) showOperationError(context, error);

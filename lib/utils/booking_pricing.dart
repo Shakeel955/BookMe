@@ -1,9 +1,14 @@
+/// Booking prices in whole rupees. firestore.rules uses the same formula, so
+/// any change here must be made there too.
+const int serviceFeeRupees = 500;
+const int maxBookingNights = 14;
+
 class BookingPrice {
-  final double roomSubtotal;
-  final double serviceFee;
-  final double studentDiscount;
-  final double promoDiscount;
-  final double total;
+  final int roomSubtotal;
+  final int serviceFee;
+  final int studentDiscount;
+  final int promoDiscount;
+  final int total;
 
   const BookingPrice({
     required this.roomSubtotal,
@@ -15,11 +20,11 @@ class BookingPrice {
 }
 
 BookingPrice calculateBookingPrice({
-  required double roomPrice,
+  required int roomPrice,
   required int nights,
   required bool isStudentVerified,
-  double serviceFee = 500,
-  double promoDiscount = 0,
+  int serviceFee = serviceFeeRupees,
+  int promoDiscount = 0,
 }) {
   if (roomPrice <= 0) {
     throw ArgumentError.value(
@@ -28,7 +33,7 @@ BookingPrice calculateBookingPrice({
       'Must be greater than zero.',
     );
   }
-  if (nights < 1 || nights > 14) {
+  if (nights < 1 || nights > maxBookingNights) {
     throw ArgumentError.value(nights, 'nights', 'Must be between 1 and 14.');
   }
   if (promoDiscount < 0) {
@@ -41,17 +46,15 @@ BookingPrice calculateBookingPrice({
 
   final roomSubtotal = roomPrice * nights;
   final studentDiscount = isStudentVerified && nights >= 3
-      ? roomSubtotal * 0.10
-      : 0.0;
-  final total = (roomSubtotal + serviceFee - studentDiscount - promoDiscount)
-      .clamp(0.0, double.infinity)
-      .toDouble();
+      ? roomSubtotal ~/ 10
+      : 0;
+  final total = roomSubtotal + serviceFee - studentDiscount - promoDiscount;
 
   return BookingPrice(
     roomSubtotal: roomSubtotal,
     serviceFee: serviceFee,
     studentDiscount: studentDiscount,
     promoDiscount: promoDiscount,
-    total: total,
+    total: total < 0 ? 0 : total,
   );
 }

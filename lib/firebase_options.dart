@@ -4,10 +4,6 @@ import 'package:firebase_core/firebase_core.dart';
 
 class FirebaseBootstrap {
   static const emulatorHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
-  static const functionsRegion = String.fromEnvironment(
-    'FIREBASE_FUNCTIONS_REGION',
-    defaultValue: 'asia-south1',
-  );
   static const emulatorProject = 'demo-bookme';
   static bool isInitialized = false;
   static String? error;

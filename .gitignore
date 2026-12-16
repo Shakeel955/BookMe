@@ -27,12 +27,8 @@ migrate_working_dir/
 .pub/
 /coverage/
 
-# Ignore native builds but ALLOW build/web for Vercel deployment
-/build/app/
-/build/ios/
-/build/android/
-/build/windows/
-/build/macos/
+# Build output (never tracked)
+/build/
 
 # Symbolication related
 app.*.symbols
@@ -50,11 +46,24 @@ app.*.map.json
 
 # Local backup - do not upload
 BookMe_backup/
-.vercel
 
 # Local Firebase configuration and emulator output
 functions/node_modules/
-firebase.config.json
 .firebaserc
 .firebase/
 android/.kotlin/
+*-debug.log
+
+# Secrets and local config
+firebase.config*.json
+!firebase.config.example.json
+android/key.properties
+*.jks
+*.keystore
+serviceaccount*.json
+
+# Planning document
+BookMe_Development_Plan.pdf
+
+# Rules test dependencies
+tests/rules/node_modules/

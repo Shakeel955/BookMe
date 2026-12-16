@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/photo_image.dart';
+
 class GalleryScreen extends StatelessWidget {
   final List<String> photos;
   final String stayName;
@@ -24,10 +26,10 @@ class GalleryScreen extends StatelessWidget {
         itemBuilder: (context, index) {
           return Center(
             child: InteractiveViewer(
-              child: Image.network(
-                photos[index],
+              child: PhotoImage(
+                url: photos[index],
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Padding(
+                fallback: (_) => const Padding(
                   padding: EdgeInsets.all(20),
                   child: Text(
                     'Photo unavailable',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/email_verification_banner.dart';
 import 'discover/home_screen.dart';
 import 'profile/saved_stays_screen.dart';
 import 'trips/trips_screen.dart';
@@ -45,40 +46,106 @@ class _MainLayoutState extends State<MainLayout> {
       const TripsScreen(),
       ProfileScreen(onToggleHostMode: _toggleHostMode),
     ];
+    final wide = MediaQuery.sizeOf(context).width >= AppSpacing.wideBreakpoint;
+    final content = Column(
+      children: [
+        const EmailVerificationBanner(),
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: IndexedStack(index: _currentIndex, children: screens),
+            ),
+          ),
+        ),
+      ],
+    );
 
+    if (wide) {
+      return Scaffold(
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _currentIndex,
+              labelType: NavigationRailLabelType.all,
+              onDestinationSelected: (index) =>
+                  setState(() => _currentIndex = index),
+              destinations: [
+                for (final item in _destinations)
+                  NavigationRailDestination(
+                    icon: Icon(item.icon),
+                    selectedIcon: Icon(item.selectedIcon),
+                    label: Text(item.label),
+                  ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: content),
+          ],
+        ),
+      );
+    }
+
+    final brightness = Theme.of(context).brightness;
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(index: _currentIndex, children: screens),
+      body: content,
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            0,
+            AppSpacing.xl,
+            AppSpacing.lg,
+          ),
           child: Container(
-            height: 68,
             decoration: BoxDecoration(
-              color: AppTheme.secondary,
-              borderRadius: BorderRadius.circular(36),
-              boxShadow: AppTheme.floatingShadow,
+              color: brightness == Brightness.dark
+                  ? AppColors.darkSurfaceHigh
+                  : AppColors.navy,
+              borderRadius: AppRadius.large,
+              boxShadow: AppShadows.floating(brightness),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _buildNavItem(0, Icons.home_filled, Icons.home_outlined),
-                _buildNavItem(
-                  1,
-                  Icons.favorite_rounded,
-                  Icons.favorite_outline_rounded,
+            child: NavigationBarTheme(
+              data: NavigationBarThemeData(
+                backgroundColor: Colors.transparent,
+                height: 68,
+                indicatorColor: AppColors.lime,
+                indicatorShape: const StadiumBorder(),
+                iconTheme: WidgetStateProperty.resolveWith(
+                  (states) => IconThemeData(
+                    color: states.contains(WidgetState.selected)
+                        ? AppColors.navy
+                        : Colors.white70,
+                  ),
                 ),
-                _buildNavItem(
-                  2,
-                  Icons.confirmation_number_rounded,
-                  Icons.confirmation_number_outlined,
+                labelTextStyle: WidgetStateProperty.resolveWith(
+                  (states) => TextStyle(
+                    fontFamily: AppText.fontFamily,
+                    fontSize: 12,
+                    fontWeight: states.contains(WidgetState.selected)
+                        ? FontWeight.w800
+                        : FontWeight.w600,
+                    color: Colors.white,
+                  ),
                 ),
-                _buildNavItem(
-                  3,
-                  Icons.person_rounded,
-                  Icons.person_outline_rounded,
-                ),
-              ],
+              ),
+              child: NavigationBar(
+                selectedIndex: _currentIndex,
+                onDestinationSelected: (index) =>
+                    setState(() => _currentIndex = index),
+                destinations: [
+                  for (final item in _destinations)
+                    NavigationDestination(
+                      icon: Icon(item.icon),
+                      selectedIcon: Icon(item.selectedIcon),
+                      label: item.label,
+                      tooltip: item.label,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -86,20 +153,22 @@ class _MainLayoutState extends State<MainLayout> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData activeIcon, IconData inactiveIcon) {
-    final isSelected = _currentIndex == index;
-    final label = const ['Home', 'Saved stays', 'My trips', 'Profile'][index];
-    return Semantics(
-      selected: isSelected,
-      child: IconButton(
-        tooltip: label,
-        onPressed: () => setState(() => _currentIndex = index),
-        style: IconButton.styleFrom(
-          foregroundColor: isSelected ? AppTheme.secondary : Colors.white60,
-          backgroundColor: isSelected ? AppTheme.lime : Colors.transparent,
-        ),
-        icon: Icon(isSelected ? activeIcon : inactiveIcon),
-      ),
-    );
-  }
+  static const _destinations = [
+    (icon: Icons.home_outlined, selectedIcon: Icons.home_filled, label: 'Home'),
+    (
+      icon: Icons.favorite_outline_rounded,
+      selectedIcon: Icons.favorite_rounded,
+      label: 'Saved',
+    ),
+    (
+      icon: Icons.confirmation_number_outlined,
+      selectedIcon: Icons.confirmation_number_rounded,
+      label: 'Trips',
+    ),
+    (
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+      label: 'Profile',
+    ),
+  ];
 }

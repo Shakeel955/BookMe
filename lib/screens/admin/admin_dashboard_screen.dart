@@ -1,9 +1,18 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/empty_state.dart';
+import '../../models/stay_model.dart';
+import '../../models/user_model.dart';
+import '../../services/admin_repository.dart';
 import '../../services/auth_service.dart';
 import '../../services/database_service.dart';
+import '../../theme/app_theme.dart';
 import '../../widgets/data_panel.dart';
+import '../../widgets/stat_tile.dart';
+import '../../widgets/status_chip.dart';
 import '../stay_details/stay_detail_screen.dart';
+import 'review_moderation_screen.dart';
 import '../trips/trips_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -15,16 +24,32 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final _db = DatabaseService();
-  late final _listings = _db.watchAdminStays();
-  late final _verifications = _db.watchPendingVerifications();
-  late final _accounts = _db.watchAdminAccounts();
+  final _admin = AdminRepository();
+  int _listingLimit = DatabaseService.pageSize;
+  int _verificationLimit = DatabaseService.pageSize;
+  int _accountLimit = DatabaseService.pageSize;
+  late Stream<List<StayModel>> _listings = _db.watchAdminStays(
+    limit: _listingLimit,
+  );
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _verifications = _db
+      .watchPendingVerifications(limit: _verificationLimit);
+  late Stream<List<UserModel>> _accounts = _db.watchAdminAccounts(
+    limit: _accountLimit,
+  );
+  late final Stream<Map<String, String>> _blocked = _db.watchBlockedUsers();
   bool _busy = false;
 
-  Future<void> _decide(
-    String title,
-    String action,
-    Map<String, Object?> fields,
-  ) async {
+  Widget _loadMore(bool visible, VoidCallback onPressed) => visible
+      ? Padding(
+          padding: const EdgeInsets.all(8),
+          child: TextButton(
+            onPressed: onPressed,
+            child: const Text('Load more'),
+          ),
+        )
+      : const SizedBox.shrink();
+
+  Future<void> _decide(String title, Future<void> Function() action) async {
     if (_busy) return;
     final proceed = await showDialog<bool>(
       context: context,
@@ -45,7 +70,56 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (proceed != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await _db.perform(action, fields);
+      await action();
+    } catch (error) {
+      if (mounted) showOperationError(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _block(UserModel account) async {
+    final reason = TextEditingController();
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Block ${account.name}?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'They will not be able to make reservations, submit listings or '
+              'change listings until you unblock them.',
+            ),
+            TextField(
+              controller: reason,
+              maxLength: 200,
+              decoration: const InputDecoration(labelText: 'Reason (optional)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Back'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Block'),
+          ),
+        ],
+      ),
+    );
+    final text = reason.text;
+    reason.dispose();
+    if (proceed != true || !mounted) return;
+    await _run(() => _admin.blockUser(account.id, reason: text));
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
     } catch (error) {
       if (mounted) showOperationError(context, error);
     } finally {
@@ -93,22 +167,70 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     stream: _listings,
                     content: (context, items) {
                       if (items.isEmpty) {
-                        return const Center(
-                          child: Text('No listings have been submitted.'),
+                        return const EmptyState(
+                          message: 'No listings have been submitted.',
                         );
                       }
+                      final more = items.length >= _listingLimit;
                       return ListView.builder(
                         padding: const EdgeInsets.all(12),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) {
+                        itemCount: items.length + 2,
+                        itemBuilder: (context, position) {
+                          if (position == 0) {
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.md,
+                              ),
+                              child: Row(
+                                children: [
+                                  StatTile(
+                                    icon: Icons.hourglass_empty,
+                                    label: 'Awaiting review',
+                                    value:
+                                        '${items.where((s) => s.approval == 'pending').length}',
+                                  ),
+                                  const SizedBox(width: AppSpacing.md),
+                                  StatTile(
+                                    icon: Icons.check_circle_outline,
+                                    label: 'Published',
+                                    value:
+                                        '${items.where((s) => s.approval == 'published').length}',
+                                  ),
+                                  const SizedBox(width: AppSpacing.md),
+                                  StatTile(
+                                    icon: Icons.apartment_outlined,
+                                    label: 'Listings loaded',
+                                    value: '${items.length}',
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          final index = position - 1;
+                          if (index == items.length) {
+                            return _loadMore(more, () {
+                              _listingLimit += DatabaseService.pageSize;
+                              setState(() {
+                                _listings = _db.watchAdminStays(
+                                  limit: _listingLimit,
+                                );
+                              });
+                            });
+                          }
                           final stay = items[index];
                           return Card(
                             child: Column(
                               children: [
                                 ListTile(
                                   title: Text(stay.name),
-                                  subtitle: Text(
-                                    '${stay.city} · ${stay.approval}',
+                                  subtitle: Wrap(
+                                    spacing: 8,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(stay.city),
+                                      StatusChip.listing(stay.approval),
+                                    ],
                                   ),
                                   trailing: const Icon(Icons.chevron_right),
                                   onTap: () => Navigator.of(context).push(
@@ -125,6 +247,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   OverflowBar(
                                     alignment: MainAxisAlignment.end,
                                     children: [
+                                      if (stay.approval == 'published')
+                                        TextButton(
+                                          onPressed: () => Navigator.of(context)
+                                              .push(
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      ReviewModerationScreen(
+                                                        stay: stay,
+                                                      ),
+                                                ),
+                                              ),
+                                          child: const Text('Reviews'),
+                                        ),
                                       for (final (decision, label)
                                           in stay.approval == 'pending'
                                               ? [
@@ -137,11 +272,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                               ? null
                                               : () => _decide(
                                                   '$label ${stay.name}?',
-                                                  'decideListing',
-                                                  {
-                                                    'listingId': stay.id,
-                                                    'decision': decision,
-                                                  },
+                                                  () => _admin.decideListing(
+                                                    stay.id,
+                                                    decision,
+                                                  ),
                                                 ),
                                           child: Text(label),
                                         ),
@@ -159,8 +293,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     stream: _verifications,
                     content: (context, snapshot) {
                       if (snapshot.docs.isEmpty) {
-                        return const Center(
-                          child: Text('No pending student requests.'),
+                        return const EmptyState(
+                          message: 'No pending student requests.',
                         );
                       }
                       return ListView(
@@ -191,11 +325,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                               ? null
                                               : () => _decide(
                                                   '$label this student request?',
-                                                  'decideVerification',
-                                                  {
-                                                    'userId': request.id,
-                                                    'approve': approved,
-                                                  },
+                                                  () =>
+                                                      _admin.decideVerification(
+                                                        request.id,
+                                                        approve: approved,
+                                                      ),
                                                 ),
                                           child: Text(label),
                                         ),
@@ -204,6 +338,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 ],
                               ),
                             ),
+                          _loadMore(
+                            snapshot.docs.length >= _verificationLimit,
+                            () {
+                              _verificationLimit += DatabaseService.pageSize;
+                              setState(() {
+                                _verifications = _db.watchPendingVerifications(
+                                  limit: _verificationLimit,
+                                );
+                              });
+                            },
+                          ),
                         ],
                       );
                     },
@@ -212,21 +357,59 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     stream: _accounts,
                     content: (context, accounts) {
                       if (accounts.isEmpty) {
-                        return const Center(
-                          child: Text('No account profiles.'),
+                        return const EmptyState(
+                          message: 'No account profiles.',
                         );
                       }
-                      return ListView(
-                        children: [
-                          for (final account in accounts)
-                            ListTile(
-                              title: Text(account.name),
-                              subtitle: Text(account.email),
-                              trailing: account.isHost
-                                  ? const Text('Host')
-                                  : null,
-                            ),
-                        ],
+                      return StreamBuilder<Map<String, String>>(
+                        stream: _blocked,
+                        builder: (context, blockedSnapshot) {
+                          final blocked =
+                              blockedSnapshot.data ?? const <String, String>{};
+                          final me = AuthService().currentUser?.id;
+                          return ListView(
+                            children: [
+                              for (final account in accounts)
+                                ListTile(
+                                  title: Text(account.name),
+                                  subtitle: Text(
+                                    '${account.email}'
+                                    '${account.isHost ? ' · Host' : ''}'
+                                    '${blocked.containsKey(account.id) ? '\nBlocked'
+                                              '${blocked[account.id]!.isEmpty ? '' : ': ${blocked[account.id]}'}' : ''}',
+                                  ),
+                                  isThreeLine: blocked.containsKey(account.id),
+                                  trailing: account.id == me
+                                      ? null
+                                      : TextButton(
+                                          onPressed: _busy
+                                              ? null
+                                              : blocked.containsKey(account.id)
+                                              ? () => _decide(
+                                                  'Unblock ${account.name}?',
+                                                  () => _admin.unblockUser(
+                                                    account.id,
+                                                  ),
+                                                )
+                                              : () => _block(account),
+                                          child: Text(
+                                            blocked.containsKey(account.id)
+                                                ? 'Unblock'
+                                                : 'Block',
+                                          ),
+                                        ),
+                                ),
+                              _loadMore(accounts.length >= _accountLimit, () {
+                                _accountLimit += DatabaseService.pageSize;
+                                setState(() {
+                                  _accounts = _db.watchAdminAccounts(
+                                    limit: _accountLimit,
+                                  );
+                                });
+                              }),
+                            ],
+                          );
+                        },
                       );
                     },
                   ),

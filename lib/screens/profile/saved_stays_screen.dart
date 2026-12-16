@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/empty_state.dart';
 import '../../services/database_service.dart';
 import '../../widgets/data_panel.dart';
 import '../../widgets/stay_card.dart';
@@ -29,8 +30,8 @@ class _SavedStaysScreenState extends State<SavedStaysScreen> {
                 .where((stay) => ids.contains(stay.id))
                 .toList();
             if (stays.isEmpty) {
-              return const Center(
-                child: Text('Save a stay from Home to find it here.'),
+              return const EmptyState(
+                message: 'Save a stay from Home to find it here.',
               );
             }
             return ListView.builder(

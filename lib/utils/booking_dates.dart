@@ -6,6 +6,20 @@ DateTime pakistanToday() {
   return DateTime(now.year, now.month, now.day);
 }
 
+/// Days since 1970-01-01 for a calendar date (the date, not the instant).
+int dayNumber(DateTime value) => DateTime.utc(
+  value.year,
+  value.month,
+  value.day,
+).difference(DateTime.utc(1970)).inDays;
+
+DateTime dateFromDayNumber(int day) {
+  final utc = DateTime.utc(1970).add(Duration(days: day));
+  return DateTime(utc.year, utc.month, utc.day);
+}
+
+int pakistanTodayNumber() => dayNumber(pakistanToday());
+
 String dateKey(DateTime value) => DateFormat('yyyy-MM-dd').format(value);
 
 DateTime calendarDate(DateTime value) =>

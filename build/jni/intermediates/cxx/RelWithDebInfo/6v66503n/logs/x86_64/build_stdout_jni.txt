@@ -1,2 +1,0 @@
-ninja: Entering directory `C:\Users\shehr\AppData\Local\Pub\Cache\hosted\pub.dev\jni-1.2.1\android\.cxx\RelWithDebInfo\6v66503n\x86_64'
-ninja: no work to do.

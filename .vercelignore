@@ -1,9 +1,0 @@
-# Vercel Deployment Exclusions
-.git
-.idea
-.dart_tool
-android
-ios
-windows
-macos
-linux

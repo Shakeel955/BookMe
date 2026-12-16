@@ -1,13 +1,13 @@
 import 'stay_model.dart';
 
-enum BookingStatus { pending, confirmed, checkedIn, completed, cancelled }
+enum BookingStatus { confirmed, checkedIn, completed, cancelled, noShow }
 
 String bookingStatusLabel(BookingStatus status) => switch (status) {
-  BookingStatus.pending => 'Pending',
   BookingStatus.confirmed => 'Confirmed',
   BookingStatus.checkedIn => 'Checked in',
   BookingStatus.completed => 'Completed',
   BookingStatus.cancelled => 'Cancelled',
+  BookingStatus.noShow => 'No-show',
 };
 
 class SplitShare {

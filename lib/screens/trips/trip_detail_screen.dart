@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/booking_model.dart';
+import '../../services/booking_repository.dart';
 import '../../services/database_service.dart';
 import '../../utils/booking_dates.dart';
 import '../../widgets/data_panel.dart';
+import '../../widgets/status_chip.dart';
 import 'write_review_screen.dart';
 
 class TripDetailScreen extends StatefulWidget {
@@ -24,6 +26,7 @@ class TripDetailScreen extends StatefulWidget {
 
 class _TripDetailScreenState extends State<TripDetailScreen> {
   final _db = DatabaseService();
+  final _bookings = BookingRepository();
   late final _booking = _db.watchBooking(widget.bookingCode);
   bool _busy = false;
 
@@ -66,8 +69,55 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           'This will release the room for other guests.',
         ) &&
         mounted) {
-      await _perform(() => _db.cancel(widget.bookingCode));
+      await _perform(() => _bookings.cancel(widget.bookingCode));
     }
+  }
+
+  Future<void> _hostCancel() async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel this reservation?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'The room is released and the guest is notified with your reason.',
+            ),
+            TextField(
+              controller: controller,
+              maxLength: 300,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Reason for the guest',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Back'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Cancel reservation'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+    if (reason.isEmpty) {
+      showOperationError(
+        context,
+        const BookingServiceException('Give the guest a reason.'),
+      );
+      return;
+    }
+    await _perform(() => _bookings.cancel(widget.bookingCode, reason: reason));
   }
 
   Future<void> _reschedule(BookingModel booking) async {
@@ -81,7 +131,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           'Availability and the total will be recalculated for the new dates.',
         ) &&
         mounted) {
-      await _perform(() => _db.reschedule(widget.bookingCode, dates));
+      await _perform(() => _bookings.reschedule(widget.bookingCode, dates));
     }
   }
 
@@ -96,8 +146,11 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           final checkIn = calendarDate(booking.checkIn);
           final checkOut = calendarDate(booking.checkOut);
           final hasActiveReservation =
-              booking.status == BookingStatus.confirmed ||
-              booking.status == BookingStatus.pending;
+              booking.status == BookingStatus.confirmed;
+          final canMarkNoShow =
+              widget.operatorMode &&
+              booking.status == BookingStatus.confirmed &&
+              today.isAfter(checkIn);
           final canChange =
               hasActiveReservation &&
               booking.paymentMethod == 'Pay at property' &&
@@ -120,7 +173,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 booking.stay.name,
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
-              Text(bookingStatusLabel(booking.status)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: StatusChip.booking(booking.status),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Booking reference'),
@@ -182,12 +238,36 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   onPressed: _busy ? null : _cancel,
                   child: const Text('Cancel reservation'),
                 ),
+              if (widget.operatorMode &&
+                  !widget.admin &&
+                  booking.status == BookingStatus.confirmed)
+                OutlinedButton(
+                  onPressed: _busy ? null : _hostCancel,
+                  child: const Text('Cancel reservation'),
+                ),
+              if (canMarkNoShow)
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          if (await _confirm(
+                                'Mark as no-show?',
+                                'The guest did not arrive. The remaining nights are released.',
+                              ) &&
+                              mounted) {
+                            await _perform(
+                              () => _bookings.markNoShow(booking.bookingCode),
+                            );
+                          }
+                        },
+                  child: const Text('Mark as no-show'),
+                ),
               if (canCheckIn)
                 FilledButton(
                   onPressed: _busy
                       ? null
                       : () => _perform(
-                          () => _db.updateTripStatus(
+                          () => _bookings.updateTripStatus(
                             booking.bookingCode,
                             BookingStatus.checkedIn,
                           ),
@@ -207,9 +287,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                               ) &&
                               mounted) {
                             await _perform(
-                              () => _db.perform('recordPayment', {
-                                'bookingCode': booking.bookingCode,
-                              }),
+                              () =>
+                                  _bookings.recordPayment(booking.bookingCode),
                             );
                           }
                         },
@@ -220,7 +299,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                   onPressed: _busy
                       ? null
                       : () => _perform(
-                          () => _db.updateTripStatus(
+                          () => _bookings.updateTripStatus(
                             booking.bookingCode,
                             BookingStatus.completed,
                           ),

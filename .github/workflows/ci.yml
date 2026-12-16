@@ -16,11 +16,17 @@ jobs:
           channel: stable
           flutter-version: '3.47.5'
       - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze
       - run: flutter test
       - run: flutter build web --release --dart-define=FIREBASE_EMULATOR_HOST=127.0.0.1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+          retention-days: 7
 
-  firebase:
+  rules:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,11 +34,31 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: functions/package-lock.json
+          cache-dependency-path: tests/rules/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - run: npm --prefix functions ci
-      - run: npm --prefix functions test
-      - run: npx --yes firebase-tools@15.40.0 emulators:exec --project demo-bookme --only auth,firestore,functions "node functions/scripts/check-emulators.js"
+      - run: npm --prefix tests/rules ci
+      - run: npx --yes firebase-tools@15.40.0 emulators:exec --project demo-bookme-rules --only firestore "npm --prefix tests/rules test"
+
+  # Optional free deploy to Firebase Hosting. It stays off until the owner sets
+  # the repository variable DEPLOY_HOSTING to "true", the variable
+  # FIREBASE_PROJECT_ID, and the secret FIREBASE_SERVICE_ACCOUNT (see README).
+  # Skip it entirely if you prefer to deploy by hand with `firebase deploy`.
+  deploy:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOSTING == 'true' }}
+    needs: [flutter, rules]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live

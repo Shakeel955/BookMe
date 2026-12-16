@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../services/database_service.dart';
+import '../../services/booking_repository.dart';
 import '../../widgets/data_panel.dart';
 
 class WriteReviewScreen extends StatefulWidget {
@@ -27,7 +27,7 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
     if (_busy || _rating == 0 || !_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      await DatabaseService().submitReview(
+      await BookingRepository().submitReview(
         widget.bookingCode,
         _rating,
         _comment.text.trim(),

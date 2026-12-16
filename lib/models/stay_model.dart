@@ -84,6 +84,7 @@ class StayReview {
   final double cleanlinessRating;
   final double foodRating;
   final double staffRating;
+  final bool hidden;
 
   StayReview({
     required this.id,
@@ -95,6 +96,7 @@ class StayReview {
     required this.cleanlinessRating,
     required this.foodRating,
     required this.staffRating,
+    this.hidden = false,
   });
 
   factory StayReview.fromMap(Map<String, dynamic> map) {
@@ -108,6 +110,7 @@ class StayReview {
       cleanlinessRating: (map['cleanlinessRating'] as num?)?.toDouble() ?? 0,
       foodRating: (map['foodRating'] as num?)?.toDouble() ?? 0,
       staffRating: (map['staffRating'] as num?)?.toDouble() ?? 0,
+      hidden: map['hidden'] == true,
     );
   }
 
@@ -122,6 +125,7 @@ class StayReview {
       'cleanlinessRating': cleanlinessRating,
       'foodRating': foodRating,
       'staffRating': staffRating,
+      'hidden': hidden,
     };
   }
 }

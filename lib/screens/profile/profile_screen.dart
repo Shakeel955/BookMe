@@ -1,9 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/user_model.dart';
+import '../../services/account_repository.dart';
 import '../../services/auth_service.dart';
+import '../../services/database_service.dart' show BookingServiceException;
+import '../../theme/app_theme.dart';
+import '../../theme/theme_controller.dart';
+import '../../utils/app_info.dart';
 import '../../widgets/data_panel.dart';
 import 'student_verification_screen.dart';
+
+String _initials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+  if (parts.isEmpty) return '?';
+  final first = parts.first.characters.first;
+  final last = parts.length > 1 ? parts.last.characters.first : '';
+  return (first + last).toUpperCase();
+}
+
+/// Light / Dark / System switch, remembered on this device.
+class _AppearanceTile extends StatelessWidget {
+  const _AppearanceTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.md),
+            ValueListenableBuilder<ThemeMode>(
+              valueListenable: ThemeController.instance,
+              builder: (context, mode, _) => SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      icon: Icon(Icons.light_mode_outlined),
+                      label: Text('Light'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      icon: Icon(Icons.dark_mode_outlined),
+                      label: Text('Dark'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      icon: Icon(Icons.brightness_auto_outlined),
+                      label: Text('System'),
+                    ),
+                  ],
+                  selected: {mode},
+                  onSelectionChanged: (selection) =>
+                      ThemeController.instance.select(selection.first),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class ProfileScreen extends StatelessWidget {
   final ValueChanged<bool> onToggleHostMode;
@@ -54,6 +118,40 @@ class ProfileScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _open(BuildContext context, Uri? uri, String missing) async {
+    try {
+      if (uri == null) throw BookingServiceException(missing);
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw BookingServiceException(missing);
+      }
+    } catch (error) {
+      if (context.mounted) showOperationError(context, error);
+    }
+  }
+
+  Future<void> _deleteAccount(BuildContext context, AuthService auth) async {
+    final password = await showDialog<String>(
+      context: context,
+      builder: (_) => const _DeleteAccountDialog(),
+    );
+    if (password == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Deleting your account…')),
+    );
+    try {
+      await AccountRepository().deleteAccount(password);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Your account was deleted.')),
+        );
+    } catch (error) {
+      messenger.hideCurrentSnackBar();
+      if (context.mounted) showOperationError(context, error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = AuthService();
@@ -69,8 +167,14 @@ class ProfileScreen extends StatelessWidget {
             children: [
               Card(
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.person_outline),
+                  leading: CircleAvatar(
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .primaryContainer,
+                    foregroundColor: Theme.of(context)
+                        .colorScheme
+                        .onPrimaryContainer,
+                    child: Text(_initials(user.name)),
                   ),
                   title: Text(user.name),
                   subtitle: Text(
@@ -90,6 +194,8 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              const _AppearanceTile(),
               const SizedBox(height: 12),
               if (!auth.isEmailVerified)
                 ListTile(
@@ -143,6 +249,40 @@ class ProfileScreen extends StatelessWidget {
                 },
               ),
               const Divider(),
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Privacy policy'),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => _open(
+                  context,
+                  privacyPolicyUri(),
+                  'The privacy policy link is not available in this build.',
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.mail_outline),
+                title: const Text('Contact support'),
+                subtitle: const Text(supportEmail),
+                onTap: () => _open(
+                  context,
+                  Uri(scheme: 'mailto', path: supportEmail),
+                  'No email app is available. Write to $supportEmail.',
+                ),
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.delete_forever_outlined,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                title: Text(
+                  'Delete account',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                subtitle: const Text(
+                  'Permanently remove your account and data',
+                ),
+                onTap: () => _deleteAccount(context, auth),
+              ),
               ListTile(
                 leading: const Icon(Icons.logout),
                 title: const Text('Sign out'),
@@ -239,6 +379,74 @@ class _EditProfileScreenState extends State<_EditProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _password = TextEditingController();
+  bool _hidden = true;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Delete your account?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'This cannot be undone. Your upcoming reservations are cancelled, '
+            'your listings are archived, your saved stays and notifications '
+            'are deleted, and your name and phone are removed from past '
+            'bookings. Enter your password to confirm.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _password,
+            obscureText: _hidden,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: 'Password',
+              suffixIcon: IconButton(
+                tooltip: _hidden ? 'Show password' : 'Hide password',
+                icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
+                onPressed: () => setState(() => _hidden = !_hidden),
+              ),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Keep my account'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+          ),
+          onPressed: _password.text.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(_password.text),
+          child: const Text('Delete account'),
+        ),
+      ],
     );
   }
 }
